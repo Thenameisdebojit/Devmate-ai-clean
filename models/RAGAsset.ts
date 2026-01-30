@@ -9,6 +9,7 @@ export interface IRAGAsset extends Document {
   size: number
   userId: string
   groupIds: string[]
+  domain: 'general' | 'research' | 'ds' // Domain isolation
   status: 'pending' | 'processing' | 'completed' | 'error'
   extractedText?: string
   caption?: string
@@ -16,6 +17,14 @@ export interface IRAGAsset extends Document {
   error?: string
   uploadedAt: Date
   processedAt?: Date
+  metadata?: {
+    diagram_type?: string
+    ui_elements?: string[]
+    ocr_confidence?: number
+    table_count?: number
+    page_count?: number
+    source: 'upload' | 'web' | 'ide'
+  }
 }
 
 const RAGAssetSchema: Schema = new Schema(
@@ -57,6 +66,12 @@ const RAGAssetSchema: Schema = new Schema(
       default: [],
       index: true,
     },
+    domain: {
+      type: String,
+      enum: ['general', 'research', 'ds'],
+      default: 'general',
+      index: true,
+    },
     status: {
       type: String,
       enum: ['pending', 'processing', 'completed', 'error'],
@@ -82,6 +97,21 @@ const RAGAssetSchema: Schema = new Schema(
     processedAt: {
       type: Date,
     },
+    metadata: {
+      type: {
+        diagram_type: String,
+        ui_elements: [String],
+        ocr_confidence: Number,
+        table_count: Number,
+        page_count: Number,
+        source: {
+          type: String,
+          enum: ['upload', 'web', 'ide'],
+          default: 'upload',
+        },
+      },
+      default: {},
+    },
   },
   {
     timestamps: true,
@@ -91,5 +121,7 @@ const RAGAssetSchema: Schema = new Schema(
 RAGAssetSchema.index({ userId: 1, status: 1 })
 RAGAssetSchema.index({ groupIds: 1 })
 RAGAssetSchema.index({ assetId: 1 })
+RAGAssetSchema.index({ domain: 1 })
+RAGAssetSchema.index({ domain: 1, userId: 1 })
 
 export default (mongoose.models.RAGAsset as Model<IRAGAsset>) || mongoose.model<IRAGAsset>('RAGAsset', RAGAssetSchema)

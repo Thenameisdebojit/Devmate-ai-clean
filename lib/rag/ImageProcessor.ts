@@ -1,17 +1,20 @@
 import { CaptionGenerator } from './CaptionGenerator'
+import { OCRService } from './OCRService'
 
 /**
- * Processes images: OCR and captioning
+ * Processes images: Advanced OCR, vision analysis, and captioning
  */
 export class ImageProcessor {
   private captionGenerator: CaptionGenerator
+  private ocrService: OCRService
 
   constructor() {
     this.captionGenerator = new CaptionGenerator()
+    this.ocrService = new OCRService()
   }
 
   /**
-   * Process an image: extract text (OCR) and generate caption
+   * Process an image: extract text (OCR), analyze vision, and generate caption
    */
   async processImage(
     imageBuffer: Buffer,
@@ -20,25 +23,38 @@ export class ImageProcessor {
     extractedText: string
     caption: string
     tags: string[]
+    ocrConfidence?: number
+    tables?: Array<{
+      markdown: string
+      rows: number
+      columns: number
+    }>
+    diagramType?: string
+    uiElements?: string[]
   }> {
     try {
       // Convert buffer to base64
       const imageBase64 = imageBuffer.toString('base64')
 
-      // Generate caption and tags using Gemini Vision
-      const [caption, tags] = await Promise.all([
+      // Run OCR, captioning, and vision analysis in parallel
+      const [ocrResult, caption, tags, visionAnalysis] = await Promise.all([
+        this.ocrService.extractText(imageBuffer, mimeType),
         this.captionGenerator.generateCaption(imageBase64, mimeType),
         this.captionGenerator.generateTags(imageBase64, mimeType),
+        this.captionGenerator.analyzeVision(imageBase64, mimeType),
       ])
 
-      // Extract text from caption (Gemini Vision can read text in images)
-      // The caption will include any visible text, so we use it as extracted text
-      const extractedText = caption
+      // Combine OCR text with caption (caption may have additional context)
+      const extractedText = ocrResult.text || caption
 
       return {
         extractedText,
         caption,
         tags,
+        ocrConfidence: ocrResult.confidence,
+        tables: ocrResult.tables,
+        diagramType: visionAnalysis.diagramType,
+        uiElements: visionAnalysis.uiElements,
       }
     } catch (error: any) {
       console.error('[ImageProcessor] Error processing image:', error)

@@ -7,14 +7,28 @@ import toast from 'react-hot-toast'
 
 interface Asset {
   id: string
+  assetId: string
   modality: 'image' | 'pdf' | 'text'
   filename: string
   caption?: string
   extracted_text?: string
   tags?: string[]
   groupIds?: string[]
+  domain?: string
   uploadedAt: string
   size: number
+  status?: 'pending' | 'processing' | 'chunking' | 'embedding' | 'ready' | 'failed' | 'completed' | 'error'
+  error?: string
+  chunksCount?: number
+  progress?: number
+  metadata?: {
+    diagram_type?: string
+    ui_elements?: string[]
+    ocr_confidence?: number
+    table_count?: number
+    page_count?: number
+    source?: string
+  }
 }
 
 interface GeneralDomainKnowledgeBaseProps {
@@ -26,6 +40,7 @@ export default function GeneralDomainKnowledgeBase({ userId, userRole }: General
   const [assets, setAssets] = useState<Asset[]>([])
   const [filteredAssets, setFilteredAssets] = useState<Asset[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'processing' | 'chunking' | 'embedding' | 'ready' | 'failed' | 'completed' | 'error'>('all')
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -36,23 +51,31 @@ export default function GeneralDomainKnowledgeBase({ userId, userRole }: General
   }, [userId])
 
   useEffect(() => {
-    if (searchQuery.trim() === '') {
-      setFilteredAssets(assets)
-    } else {
+    let filtered = assets
+
+    // Apply status filter
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(asset => asset.status === statusFilter)
+    }
+
+    // Apply search query
+    if (searchQuery.trim() !== '') {
       const query = searchQuery.toLowerCase()
-      setFilteredAssets(assets.filter(asset =>
+      filtered = filtered.filter(asset =>
         asset.filename.toLowerCase().includes(query) ||
         asset.caption?.toLowerCase().includes(query) ||
         asset.extracted_text?.toLowerCase().includes(query) ||
         asset.tags?.some(tag => tag.toLowerCase().includes(query))
-      ))
+      )
     }
-  }, [searchQuery, assets])
+
+    setFilteredAssets(filtered)
+  }, [searchQuery, statusFilter, assets])
 
   const loadAssets = async () => {
     try {
       setIsLoading(true)
-      const response = await fetch('/api/rag/assets')
+      const response = await fetch('/api/rag/assets?domain=general')
       if (response.ok) {
         const data = await response.json()
         setAssets(data.assets || [])
@@ -120,16 +143,35 @@ export default function GeneralDomainKnowledgeBase({ userId, userRole }: General
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative">
-        <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-5 h-5" />
-        <input
-          type="text"
-          placeholder="Search assets by name, caption, or tags..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-        />
+      {/* Search and Filter Bar */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-5 h-5" />
+          <input
+            type="text"
+            placeholder="Search assets by name, caption, or tags..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as any)}
+          className="px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
+        >
+          <option value="all">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="processing">Processing</option>
+          <option value="completed">Completed</option>
+          <option value="error">Error</option>
+        </select>
+        <button
+          onClick={loadAssets}
+          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors"
+        >
+          Refresh
+        </button>
       </div>
 
       {/* Asset List */}
@@ -169,6 +211,32 @@ export default function GeneralDomainKnowledgeBase({ userId, userRole }: General
                   <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     {asset.modality}
                   </span>
+                  {asset.status && (
+                    <span className={`text-xs px-2 py-0.5 rounded ${
+                      asset.status === 'ready' || asset.status === 'completed'
+                        ? 'bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+                        : asset.status === 'processing' || asset.status === 'chunking' || asset.status === 'embedding'
+                        ? 'bg-yellow-100 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400'
+                        : asset.status === 'error' || asset.status === 'failed'
+                        ? 'bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-400'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400'
+                    }`}>
+                      {asset.status}
+                    </span>
+                  )}
+                  {asset.chunksCount !== undefined && asset.chunksCount > 0 && (
+                    <span className="text-xs px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 rounded">
+                      {asset.chunksCount} chunk{asset.chunksCount !== 1 ? 's' : ''}
+                    </span>
+                  )}
+                  {asset.progress !== undefined && asset.progress < 100 && (
+                    <div className="w-16 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300"
+                        style={{ width: `${asset.progress}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
                 {isSuperUser && (
                   <button
@@ -191,6 +259,27 @@ export default function GeneralDomainKnowledgeBase({ userId, userRole }: General
                 <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mb-2">
                   {asset.caption}
                 </p>
+              )}
+
+              {/* Enhanced Metadata */}
+              {asset.metadata && (
+                <div className="flex flex-wrap gap-1 mb-2">
+                  {asset.metadata.diagram_type && (
+                    <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 rounded text-xs">
+                      {asset.metadata.diagram_type}
+                    </span>
+                  )}
+                  {asset.metadata.table_count && asset.metadata.table_count > 0 && (
+                    <span className="px-2 py-0.5 bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded text-xs">
+                      {asset.metadata.table_count} table(s)
+                    </span>
+                  )}
+                  {asset.metadata.ocr_confidence && (
+                    <span className="px-2 py-0.5 bg-purple-100 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 rounded text-xs">
+                      OCR: {(asset.metadata.ocr_confidence * 100).toFixed(0)}%
+                    </span>
+                  )}
+                </div>
               )}
 
               <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
@@ -290,6 +379,46 @@ export default function GeneralDomainKnowledgeBase({ userId, userRole }: General
                     <p className="text-sm text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
                       {selectedAsset.extracted_text}
                     </p>
+                  </div>
+                )}
+
+                {selectedAsset.metadata && (
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Enhanced Metadata
+                    </h4>
+                    <div className="space-y-2 text-sm">
+                      {selectedAsset.metadata.diagram_type && (
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">Diagram Type: </span>
+                          <span className="text-gray-900 dark:text-white">{selectedAsset.metadata.diagram_type}</span>
+                        </div>
+                      )}
+                      {selectedAsset.metadata.ui_elements && selectedAsset.metadata.ui_elements.length > 0 && (
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">UI Elements: </span>
+                          <span className="text-gray-900 dark:text-white">{selectedAsset.metadata.ui_elements.join(', ')}</span>
+                        </div>
+                      )}
+                      {selectedAsset.metadata.ocr_confidence !== undefined && (
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">OCR Confidence: </span>
+                          <span className="text-gray-900 dark:text-white">{(selectedAsset.metadata.ocr_confidence * 100).toFixed(1)}%</span>
+                        </div>
+                      )}
+                      {selectedAsset.metadata.table_count !== undefined && selectedAsset.metadata.table_count > 0 && (
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">Tables: </span>
+                          <span className="text-gray-900 dark:text-white">{selectedAsset.metadata.table_count}</span>
+                        </div>
+                      )}
+                      {selectedAsset.metadata.page_count !== undefined && (
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">Pages: </span>
+                          <span className="text-gray-900 dark:text-white">{selectedAsset.metadata.page_count}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 

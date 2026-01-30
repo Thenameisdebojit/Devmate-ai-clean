@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
         await connectDBForAsset()
         const RAGAsset = (await import('@/models/RAGAsset')).default
         
-        await RAGAsset.create({
+        const createdAsset = await RAGAsset.create({
           assetId,
           filename: file.name,
           filePath: filename,
@@ -108,9 +108,36 @@ export async function POST(req: NextRequest) {
           size: file.size,
           userId: String(user._id),
           groupIds: groupIds,
+          domain: 'general', // Always 'general' for General domain uploads
           status: 'pending', // Will be updated to 'processed' after processing
           uploadedAt: new Date(),
+          metadata: {
+            source: 'upload',
+          },
         })
+
+        // Create KnowledgeAsset entry for status tracking
+        const KnowledgeAsset = (await import('@/models/KnowledgeAsset')).default
+        await KnowledgeAsset.create({
+          assetId,
+          fileName: file.name,
+          status: 'pending',
+          chunksCount: 0,
+          domain: 'general',
+          userId: String(user._id),
+          projectId: undefined, // TODO: Add projectId support
+          uploadedAt: new Date(),
+          metadata: {
+            fileSize: file.size,
+            modality: asset.modality,
+            mimeType: file.type,
+          },
+        })
+
+        // Queue for processing (async)
+        const { getProcessingQueue } = await import('@/lib/rag/ProcessingQueue')
+        const queue = getProcessingQueue()
+        queue.enqueue(assetId, String(user._id))
       } catch (fileError: any) {
         console.error(`[RAG-Upload] Error processing file ${file.name}:`, fileError)
         // Continue with other files

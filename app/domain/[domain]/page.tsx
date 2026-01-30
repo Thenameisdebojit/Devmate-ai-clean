@@ -19,6 +19,7 @@ import ResearchPanel from '@/app/components/ResearchPanel'
 import GeneralDomainUpload from '@/app/components/GeneralDomainUpload'
 import GeneralDomainKnowledgeBase from '@/app/components/GeneralDomainKnowledgeBase'
 import GroupManager from '@/app/components/GroupManager'
+import RAGDebugPanel from '@/app/components/RAGDebugPanel'
 import { useChatStore } from '@/app/store/useChatStore'
 import { useAuthStore } from '@/app/store/useAuthStore'
 import toast from 'react-hot-toast'
@@ -487,6 +488,11 @@ export default function DomainPage() {
                       userRole={user?.role}
                     />
                   </div>
+                  {isSuperUser && (
+                    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+                      <RAGDebugPanel userRole={user?.role} />
+                    </div>
+                  )}
                 </div>
               ) : isAcademic ? (
                 // Academic domain always shows ResearchPanel with search bar

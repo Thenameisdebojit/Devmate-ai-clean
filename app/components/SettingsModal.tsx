@@ -10,6 +10,7 @@ import {
   FiSun, FiMoon, FiMonitor, FiCheck
 } from 'react-icons/fi'
 import toast from 'react-hot-toast'
+import UserRoleManager from './UserRoleManager'
 
 interface SettingsModalProps {
   isOpen: boolean
@@ -415,6 +416,48 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 >
                   Delete Account
                 </button>
+              </div>
+            </Section>
+
+            {/* User Role Management (Admin only) */}
+            {user?.role === 'admin' && (
+              <Section id="user-management" title="User Management" icon={FiShield}>
+                <div className="pl-8">
+                  <UserRoleManager currentUserRole={user.role} />
+                </div>
+              </Section>
+            )}
+
+            {/* Account Role Info */}
+            <Section id="account-role" title="Account Role" icon={FiUserCheck}>
+              <div className="space-y-3 pl-8">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Current Role:</span>
+                  <span className={`text-sm font-medium px-2 py-1 rounded ${
+                    user?.role === 'admin'
+                      ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20'
+                      : user?.role === 'super_user'
+                      ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20'
+                      : 'text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-800'
+                  }`}>
+                    {user?.role?.replace('_', ' ') || 'Base User'}
+                  </span>
+                </div>
+                {user?.role === 'super_user' && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    You can upload and manage knowledge base assets in the General domain.
+                  </p>
+                )}
+                {user?.role === 'admin' && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    You have full administrative access, including user management and knowledge base administration.
+                  </p>
+                )}
+                {(!user?.role || user.role === 'base_user') && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Contact an administrator to upgrade your account for additional features.
+                  </p>
+                )}
               </div>
             </Section>
 

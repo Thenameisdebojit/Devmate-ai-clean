@@ -28,18 +28,19 @@ export class AccessControl {
   }
 
   /**
-   * Check if user can access a specific asset
+   * Check if user can access a specific asset (with domain check)
    */
   async canAccessAsset(
     userId: string,
     assetId: string,
-    userRole: 'base_user' | 'super_user' | 'admin'
+    userRole: 'base_user' | 'super_user' | 'admin',
+    domain?: string
   ): Promise<boolean> {
     try {
       await connectDB()
 
-      // Admins can access everything
-      if (userRole === 'admin') {
+      // Admins can access everything (unless domain isolation is strict)
+      if (userRole === 'admin' && process.env.STRICT_DOMAIN_ISOLATION !== 'true') {
         return true
       }
 
@@ -47,6 +48,14 @@ export class AccessControl {
       const asset = await RAGAsset.findOne({ assetId })
       if (!asset) {
         return false
+      }
+
+      // Domain check - critical for isolation
+      if (domain && asset.domain && asset.domain !== domain) {
+        // Only admins can cross domains (if not strict)
+        if (userRole !== 'admin' || process.env.STRICT_DOMAIN_ISOLATION === 'true') {
+          return false
+        }
       }
 
       // Super users can access their own assets + public assets

@@ -84,4 +84,69 @@ Return only the tags, comma-separated, no other text.`
       return [] // Return empty tags on error
     }
   }
+
+  /**
+   * Analyze image for diagram type, UI elements, etc.
+   */
+  async analyzeVision(
+    imageBase64: string,
+    mimeType: string = 'image/png'
+  ): Promise<{
+    diagramType?: string
+    uiElements?: string[]
+  }> {
+    try {
+      const model = this.genAI.getGenerativeModel({ 
+        model: 'gemini-2.0-flash-exp'
+      })
+
+      const prompt = `Analyze this image and identify:
+1. If it's a diagram, what type? (flowchart, ERD, sequence diagram, architecture diagram, UML, etc.) or "none"
+2. If it's a UI screenshot, list UI elements (buttons, forms, navigation, modals, etc.) or "none"
+3. If it's an error screenshot, describe the error type
+
+Respond in JSON format:
+{
+  "diagram_type": "flowchart" | "ERD" | "sequence" | "architecture" | "UML" | "none",
+  "ui_elements": ["button", "form", ...] or []
+}`
+
+      const imagePart = {
+        inlineData: {
+          data: imageBase64,
+          mimeType,
+        },
+      }
+
+      const result = await model.generateContent([prompt, imagePart])
+      const response = await result.response
+      const text = response.text().trim()
+
+      // Try to parse JSON response
+      try {
+        const jsonMatch = text.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0])
+          return {
+            diagramType: parsed.diagram_type === 'none' ? undefined : parsed.diagram_type,
+            uiElements: parsed.ui_elements && parsed.ui_elements.length > 0 ? parsed.ui_elements : undefined,
+          }
+        }
+      } catch (parseError) {
+        // Fallback: extract from text
+        const diagramMatch = text.match(/diagram[_\s]*type[:\s]+(\w+)/i)
+        const uiMatch = text.match(/ui[_\s]*elements[:\s]+\[(.*?)\]/i)
+        
+        return {
+          diagramType: diagramMatch ? diagramMatch[1] : undefined,
+          uiElements: uiMatch ? uiMatch[1].split(',').map(e => e.trim()) : undefined,
+        }
+      }
+
+      return {}
+    } catch (error: any) {
+      console.error('[CaptionGenerator] Error analyzing vision:', error)
+      return {}
+    }
+  }
 }

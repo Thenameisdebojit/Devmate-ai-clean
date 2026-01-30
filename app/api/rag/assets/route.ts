@@ -28,28 +28,34 @@ export async function GET(req: NextRequest) {
 
     const RAGAsset = (await import('@/models/RAGAsset')).default
 
-    // Build query based on access control
-    let query: any = {}
+    // Get domain from query params (default to 'general')
+    const domain = req.nextUrl.searchParams.get('domain') || 'general'
+
+    // Build query based on access control and domain
+    let query: any = {
+      domain, // Domain isolation - critical
+    }
 
     if (userRole === 'base_user') {
       // Base users can only see assets from:
       // 1. Public groups (isPublic: true)
-      // 2. Groups they belong to (need to check group membership)
-      // For now, we'll implement basic filtering - full group membership check in Phase 5
-      query = {
-        $or: [
-          { groupIds: { $size: 0 } }, // No groups = public
-          // TODO: Add group membership check in Phase 5
-        ],
-      }
+      // 2. Groups they belong to
+      query.$or = [
+        { groupIds: { $size: 0 } }, // No groups = public
+        // Group membership checked via AccessControl
+      ]
     } else if (userRole === 'super_user' || userRole === 'admin') {
-      // Super users can see their own assets + all public assets
-      query = {
-        $or: [
-          { userId: String(user._id) },
-          { groupIds: { $size: 0 } }, // Public assets
-        ],
-      }
+      // Super users can see their own assets + all public assets in the domain
+      query.$or = [
+        { userId: String(user._id) },
+        { groupIds: { $size: 0 } }, // Public assets
+      ]
+    }
+
+    // Admins can optionally see all domains (if not strict)
+    if (userRole === 'admin' && process.env.STRICT_DOMAIN_ISOLATION !== 'true') {
+      // Remove domain filter for admins (they can see all)
+      delete query.domain
     }
 
     const assets = await RAGAsset.find(query)
@@ -60,14 +66,19 @@ export async function GET(req: NextRequest) {
       success: true,
       assets: assets.map(asset => ({
         id: asset.assetId,
+        assetId: asset.assetId,
         modality: asset.modality,
         filename: asset.filename,
         caption: asset.caption,
         extracted_text: asset.extractedText,
         tags: asset.tags || [],
         groupIds: asset.groupIds || [],
+        domain: asset.domain || 'general',
         uploadedAt: asset.uploadedAt.toISOString(),
         size: asset.size,
+        status: asset.status || 'pending',
+        error: asset.error,
+        metadata: asset.metadata || {},
       })),
       count: assets.length,
     })
@@ -148,7 +159,16 @@ export async function DELETE(req: NextRequest) {
     // Delete from database
     await RAGAsset.deleteOne({ assetId })
 
-    // TODO: Delete from vector store (Phase 2.3)
+    // Delete from vector store
+    try {
+      const { getVectorStore } = await import('@/lib/rag/VectorStore')
+      const vectorStore = getVectorStore()
+      await vectorStore.deleteEmbedding(assetId)
+      console.log(`[RAG-Assets] Deleted embedding for asset ${assetId}`)
+    } catch (vectorError: any) {
+      console.warn(`[RAG-Assets] Failed to delete embedding for asset ${assetId}:`, vectorError.message)
+      // Continue even if vector deletion fails
+    }
 
     return NextResponse.json({
       success: true,

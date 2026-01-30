@@ -83,6 +83,46 @@ export default function GeneralDomainUpload({ userId, userRole, onUploadComplete
     })
   }, [])
 
+  const pollAssetStatus = useCallback(async (assetId: string) => {
+    // Poll up to 10 times with 2 second intervals
+    let attempts = 0
+    const maxAttempts = 10
+
+    const poll = async () => {
+      if (attempts >= maxAttempts) return
+
+      try {
+        const response = await fetch(`/api/rag/status/${assetId}`)
+        if (response.ok) {
+          const data = await response.json()
+          if (data.asset) {
+            setUploadedFiles(prev => prev.map(f => {
+              if (f.assetId === assetId) {
+                return {
+                  ...f,
+                  status: data.asset.status as any,
+                  progress: data.asset.progress || f.progress,
+                  error: data.asset.error || f.error,
+                }
+              }
+              return f
+            }))
+
+            // Continue polling if still processing
+            if (data.asset.status === 'processing' || (data.asset.status === 'completed' && !data.asset.hasEmbedding)) {
+              attempts++
+              setTimeout(poll, 2000)
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to poll asset status:', error)
+      }
+    }
+
+    setTimeout(poll, 2000)
+  }, [])
+
   const uploadFiles = useCallback(async () => {
     if (uploadedFiles.length === 0) {
       toast.error('Please select files to upload')
@@ -137,30 +177,54 @@ export default function GeneralDomainUpload({ userId, userRole, onUploadComplete
       }))
 
       // Trigger processing
+      const assetIds = data.assets.map((a: any) => a.id)
       const processResponse = await fetch('/api/rag/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          assetIds: data.assets.map((a: any) => a.id),
+          assetIds,
         }),
       })
 
       if (!processResponse.ok) {
-        throw new Error('Processing failed')
+        const errorData = await processResponse.json().catch(() => ({}))
+        throw new Error(errorData.error || 'Processing failed')
       }
 
-      // Mark as completed
-      setUploadedFiles(prev => prev.map(f => 
-        f.status === 'processing' ? { ...f, status: 'completed' as const, progress: 100 } : f
-      ))
+      const processData = await processResponse.json()
 
-      toast.success(`Successfully uploaded and processed ${pendingFiles.length} file(s)`)
+      // Update files with processing results
+      setUploadedFiles(prev => prev.map(f => {
+        const processedAsset = processData.processed?.find((p: any) => p.assetId === f.assetId)
+        if (processedAsset) {
+          if (processedAsset.status === 'completed') {
+            return { ...f, status: 'completed' as const, progress: 100 }
+          } else if (processedAsset.status === 'error') {
+            return { ...f, status: 'error' as const, error: processedAsset.error || 'Processing failed' }
+          }
+        }
+        return f
+      }))
+
+      const successCount = processData.processed?.filter((p: any) => p.status === 'completed').length || 0
+      if (successCount > 0) {
+        toast.success(`Successfully uploaded and processed ${successCount} file(s)`)
+      }
+      if (processData.processed?.some((p: any) => p.status === 'error')) {
+        toast.error('Some files failed to process. Check individual file status.')
+      }
+
       onUploadComplete?.()
 
-      // Clear completed files after 2 seconds
+      // Poll for embedding status
+      assetIds.forEach((assetId: string) => {
+        pollAssetStatus(assetId)
+      })
+
+      // Clear completed files after 5 seconds
       setTimeout(() => {
         setUploadedFiles(prev => prev.filter(f => f.status !== 'completed'))
-      }, 2000)
+      }, 5000)
     } catch (error: any) {
       console.error('Upload error:', error)
       setUploadedFiles(prev => prev.map(f => 

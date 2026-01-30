@@ -230,18 +230,58 @@ Fixed code with brief explanation of changes.`
             // Classify query
             const classification = await queryRouter.classify(prompt, !!uploadedImage)
             
-            // Retrieve context
-            const retrievalResults = await retriever.retrieve(
+            // Retrieve context with domain filtering and web search
+            const includeWeb = process.env.WEB_SEARCH_ENABLED === 'true'
+            let retrievalResults = await retriever.retrieve(
               classification.queryType,
               prompt,
               uploadedImage,
               String(user._id),
               userGroupIds,
-              5 // Limit to 5 results
+              5, // Limit to 5 results
+              'general', // Domain filtering - only General domain assets
+              includeWeb // Web search integration
             )
             
+            // Fallback: if domain-filtered search returns no results, try without domain filter (backward compatibility)
+            if (retrievalResults.length === 0) {
+              console.warn('[Chat API] No results with domain filter, trying without domain filter (backward compatibility)')
+              retrievalResults = await retriever.retrieve(
+                classification.queryType,
+                prompt,
+                uploadedImage,
+                String(user._id),
+                userGroupIds,
+                5,
+                undefined, // No domain filter
+                includeWeb
+              )
+              if (retrievalResults.length > 0) {
+                console.warn('[Chat API] Found results without domain filter - consider migrating embeddings to include domain field')
+              }
+            }
+            
             if (retrievalResults.length > 0) {
-              // Build context
+              // Extract sources for citation
+              const sources = retrievalResults.map((result, idx) => {
+                const metadata = result.content.metadata || {}
+                const fileName = metadata.filename || result.content.metadata?.fileName || 'Unknown'
+                const pageNumber = metadata.pageNumber
+                const chunkId = metadata.chunkId
+                
+                return {
+                  index: idx + 1,
+                  fileName,
+                  pageNumber,
+                  chunkId,
+                  score: result.score,
+                  source: result.source || 'local',
+                  url: result.url,
+                  snippet: result.content.extracted_text?.substring(0, 200) || result.content.caption || '',
+                }
+              })
+              
+              // Build context with citations
               const context = contextBuilder.build(retrievalResults)
               
               // Format context for prompt
@@ -256,12 +296,17 @@ Fixed code with brief explanation of changes.`
               
               // Prepend RAG context to user message
               userMessage = `${ragContext}\n\n${userMessage}`
+              
+              // Store sources for later inclusion in stream
+              ;(req as any).ragSources = sources
             }
           }
         }
       } catch (ragError: any) {
         console.error('[Chat API] RAG integration error:', ragError)
+        console.error('[Chat API] RAG error stack:', ragError.stack)
         // Continue without RAG context if there's an error
+        // Log but don't fail the request
       }
     }
 
@@ -390,6 +435,14 @@ Fixed code with brief explanation of changes.`
                   )
                 }
                 
+                // Send sources if available (RAG was used)
+                const ragSources = (req as any).ragSources
+                if (ragSources && ragSources.length > 0) {
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ sources: ragSources, type: 'sources' })}\n\n`)
+                  )
+                }
+                
                 controller.enqueue(encoder.encode('data: [DONE]\n\n'))
                 controller.close()
               } catch (innerError: any) {
@@ -467,6 +520,15 @@ Fixed code with brief explanation of changes.`
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`))
             }
           }
+          
+          // Send sources if available (RAG was used)
+          const ragSources = (req as any).ragSources
+          if (ragSources && ragSources.length > 0) {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ sources: ragSources, type: 'sources' })}\n\n`)
+            )
+          }
+          
           controller.enqueue(encoder.encode('data: [DONE]\n\n'))
           controller.close()
         } catch (error) {

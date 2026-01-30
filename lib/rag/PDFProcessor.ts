@@ -12,38 +12,169 @@ export class PDFProcessor {
   }
 
   /**
-   * Process a PDF: extract text and generate summary
+   * Process a PDF: extract text, detect tables, and generate summary
    */
   async processPDF(pdfBuffer: Buffer): Promise<{
     extractedText: string
     caption: string
     tags: string[]
     pageCount: number
+    tableCount: number
+    tables?: Array<{
+      markdown: string
+      rows: number
+      columns: number
+      page: number
+    }>
   }> {
     try {
       // Extract text from PDF
       const pdfData = await pdfParse(pdfBuffer)
-      const extractedText = pdfData.text
+      let extractedText = pdfData.text
       const pageCount = pdfData.numpages
 
-      // Generate a summary caption from the extracted text
-      // For PDFs, we'll use the first 1000 characters to generate a caption
-      const textPreview = extractedText.substring(0, 1000)
-      const caption = await this.generateTextCaption(textPreview)
+      console.log(`[PDFProcessor] Extracted ${extractedText.length} characters from PDF (${pageCount} pages)`)
 
-      // Generate tags from the text content
-      const tags = await this.generateTagsFromText(textPreview)
+      // Detect and extract tables
+      const tables = this.extractTablesFromPDF(extractedText, pageCount)
+      const tableCount = tables.length
+      if (tableCount > 0) {
+        console.log(`[PDFProcessor] Detected ${tableCount} table(s) in PDF`)
+      }
+
+      // If no text extracted, might be scanned PDF - log warning
+      if (extractedText.trim().length < 100) {
+        const warningMsg = `PDF has low text content (${extractedText.trim().length} characters). This may be a scanned PDF. OCR would be needed for full text extraction.`
+        console.warn(`[PDFProcessor] ${warningMsg}`)
+        // Still proceed with what we have, but the caption generation will help
+      }
+
+      // Validate we have some content
+      if (!extractedText.trim() && pageCount > 0) {
+        console.error(`[PDFProcessor] PDF has ${pageCount} pages but no extractable text. This is likely a scanned/image-based PDF.`)
+        // Generate a basic caption indicating it's a scanned PDF
+        extractedText = `[Scanned PDF with ${pageCount} page(s) - OCR required for text extraction]`
+      }
+
+      // Generate a summary caption from the extracted text
+      const textPreview = extractedText.substring(0, 1000)
+      let caption: string
+      let tags: string[]
+      
+      try {
+        caption = await this.generateTextCaption(textPreview)
+        tags = await this.generateTagsFromText(textPreview)
+      } catch (captionError: any) {
+        console.warn(`[PDFProcessor] Failed to generate caption/tags: ${captionError.message}`)
+        // Fallback captions
+        caption = extractedText.length > 0 
+          ? `PDF document with ${pageCount} page(s)${tableCount > 0 ? ` and ${tableCount} table(s)` : ''}`
+          : `Scanned PDF document with ${pageCount} page(s)`
+        tags = ['pdf', `pages-${pageCount}`]
+      }
 
       return {
         extractedText,
         caption,
         tags,
         pageCount,
+        tableCount,
+        tables: tables.length > 0 ? tables : undefined,
       }
     } catch (error: any) {
       console.error('[PDFProcessor] Error processing PDF:', error)
       throw new Error(`Failed to process PDF: ${error.message}`)
     }
+  }
+
+  /**
+   * Extract tables from PDF text
+   */
+  private extractTablesFromPDF(
+    text: string,
+    pageCount: number
+  ): Array<{ markdown: string; rows: number; columns: number; page: number }> {
+    const tables: Array<{ markdown: string; rows: number; columns: number; page: number }> = []
+
+    // Split text by pages (simple heuristic - look for page markers)
+    const pages = text.split(/\n\s*Page\s+\d+\s*\n/i)
+    
+    for (let pageNum = 0; pageNum < Math.min(pages.length, pageCount); pageNum++) {
+      const pageText = pages[pageNum]
+      
+      // Look for table-like structures (multiple rows with consistent column separators)
+      const lines = pageText.split('\n')
+      let currentTable: string[] = []
+      let maxColumns = 0
+
+      for (const line of lines) {
+        // Check if line looks like table row
+        const parts = line.split(/\s{2,}|\t/).filter(p => p.trim().length > 0)
+        if (parts.length >= 2) {
+          currentTable.push(line)
+          maxColumns = Math.max(maxColumns, parts.length)
+        } else if (currentTable.length >= 2) {
+          // Convert to Markdown table
+          const markdown = this.convertToMarkdownTable(currentTable, maxColumns)
+          if (markdown) {
+            tables.push({
+              markdown,
+              rows: currentTable.length,
+              columns: maxColumns,
+              page: pageNum + 1,
+            })
+          }
+          currentTable = []
+          maxColumns = 0
+        } else {
+          currentTable = []
+          maxColumns = 0
+        }
+      }
+
+      // Handle table at end of page
+      if (currentTable.length >= 2) {
+        const markdown = this.convertToMarkdownTable(currentTable, maxColumns)
+        if (markdown) {
+          tables.push({
+            markdown,
+            rows: currentTable.length,
+            columns: maxColumns,
+            page: pageNum + 1,
+          })
+        }
+      }
+    }
+
+    return tables
+  }
+
+  /**
+   * Convert text lines to Markdown table
+   */
+  private convertToMarkdownTable(lines: string[], maxColumns: number): string | null {
+    if (lines.length < 2) return null
+
+    const rows: string[][] = []
+    for (const line of lines) {
+      const parts = line.split(/\s{2,}|\t/).filter(p => p.trim())
+      if (parts.length >= 2) {
+        while (parts.length < maxColumns) {
+          parts.push('')
+        }
+        rows.push(parts.slice(0, maxColumns).map(p => p.trim()))
+      }
+    }
+
+    if (rows.length < 2) return null
+
+    let markdown = '| ' + rows[0].join(' | ') + ' |\n'
+    markdown += '| ' + rows[0].map(() => '---').join(' | ') + ' |\n'
+    for (let i = 1; i < rows.length; i++) {
+      markdown += '| ' + rows[i].join(' | ') + ' |\n'
+    }
+
+    return markdown
   }
 
   /**
