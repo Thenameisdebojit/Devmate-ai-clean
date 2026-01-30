@@ -17,6 +17,12 @@ export interface KREConfig {
   arxivEnabled: boolean
   bingEnabled: boolean
   googleVisionEnabled: boolean
+  // Memory flags
+  memoryEnabled: boolean
+  queryMemoryTTL: number // days
+  contextMemoryTTL: number // days
+  queryReuseThreshold: number
+  contextEnrichmentThreshold: number
 }
 
 /**
@@ -38,6 +44,12 @@ export function getKREConfig(): KREConfig {
     arxivEnabled: process.env.ARXIV_ENABLED !== 'false',
     bingEnabled: !!process.env.BING_SEARCH_API_KEY,
     googleVisionEnabled: !!process.env.GOOGLE_VISION_API_KEY,
+    // Memory configuration
+    memoryEnabled: process.env.KRE_MEMORY_ENABLED !== 'false', // Default enabled
+    queryMemoryTTL: parseInt(process.env.KRE_QUERY_MEMORY_TTL || '30'), // 30 days
+    contextMemoryTTL: parseInt(process.env.KRE_CONTEXT_MEMORY_TTL || '90'), // 90 days
+    queryReuseThreshold: parseFloat(process.env.KRE_QUERY_REUSE_THRESHOLD || '0.8'),
+    contextEnrichmentThreshold: parseFloat(process.env.KRE_CONTEXT_ENRICHMENT_THRESHOLD || '0.6'),
   }
 }
 

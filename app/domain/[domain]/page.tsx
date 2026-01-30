@@ -20,6 +20,7 @@ import GeneralDomainUpload from '@/app/components/GeneralDomainUpload'
 import GeneralDomainKnowledgeBase from '@/app/components/GeneralDomainKnowledgeBase'
 import GroupManager from '@/app/components/GroupManager'
 import RAGDebugPanel from '@/app/components/RAGDebugPanel'
+import KRESearchPanel from '@/app/components/kre/KRESearchPanel'
 import { useChatStore } from '@/app/store/useChatStore'
 import { useAuthStore } from '@/app/store/useAuthStore'
 import toast from 'react-hot-toast'
@@ -48,6 +49,7 @@ export default function DomainPage() {
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [showKnowledgeBase, setShowKnowledgeBase] = useState(false)
+  const [showKRESearch, setShowKRESearch] = useState(false)
   const [currentChatId, setCurrentChatId] = useState<string | null>(searchParams.get('chatId'))
   const [isDomainSwitching, setIsDomainSwitching] = useState(false) // Track domain switching state for UI
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -443,12 +445,34 @@ export default function DomainPage() {
               <DomainSwitcher currentDomain={displayDomainId} />
               <div className="flex items-center gap-3">
                 {isGeneral && (
-                  <button
-                    onClick={() => setShowKnowledgeBase(!showKnowledgeBase)}
-                    className="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-                  >
-                    {showKnowledgeBase ? 'Hide' : 'Show'} Knowledge Base
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setShowKnowledgeBase(!showKnowledgeBase)
+                        setShowKRESearch(false)
+                      }}
+                      className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                        showKnowledgeBase
+                          ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                          : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      Knowledge Base
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowKRESearch(!showKRESearch)
+                        setShowKnowledgeBase(false)
+                      }}
+                      className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                        showKRESearch
+                          ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                          : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      Search
+                    </button>
+                  </div>
                 )}
                 <ThemeToggle />
               </div>
@@ -459,7 +483,12 @@ export default function DomainPage() {
           <div className="flex-1 min-h-0 overflow-hidden">
             <div className="h-full overflow-y-auto overflow-x-hidden">
               <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-              {isGeneral && showKnowledgeBase ? (
+              {isGeneral && showKRESearch ? (
+                // General Domain KRE Search View
+                <div className="h-full">
+                  <KRESearchPanel />
+                </div>
+              ) : isGeneral && showKnowledgeBase ? (
                 // General Domain Knowledge Base View
                 <div className="space-y-6">
                   {isSuperUser && (
@@ -540,7 +569,7 @@ export default function DomainPage() {
       </div>
 
       {/* Modals */}
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div></div>}>
         {showAuthModal && (
           <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
         )}

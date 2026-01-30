@@ -27,10 +27,13 @@
     "@xterm/xterm": "^6.0.0",
     "archiver": "^7.0.1",
     "bcryptjs": "^3.0.2",
+    "bullmq": "^5.67.2",
     "csv-parser": "^3.2.0",
     "formidable": "^3.5.4",
     "framer-motion": "^12.23.22",
     "fuse.js": "^7.1.0",
+    "iconv-lite": "^0.7.2",
+    "ioredis": "^5.9.2",
     "jose": "^6.1.0",
     "js-yaml": "^4.1.0",
     "jsonwebtoken": "^9.0.2",
@@ -68,6 +71,7 @@
     "typescript": "^5"
   },
   "optionalDependencies": {
+    "pdfkit": "^0.15.2",
     "tesseract.js": "^7.0.0"
   }
 }

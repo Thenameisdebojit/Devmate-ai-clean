@@ -7,6 +7,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { KREEngine } from '@/lib/kre/KREEngine'
 import { isKREEnabled } from '@/lib/kre/config'
+import { MultimodalAnswerBuilder } from '@/lib/kre/multimodal/MultimodalAnswerBuilder'
+import { AnswerFormat } from '@/lib/kre/multimodal/types'
 
 /**
  * POST /api/kre/search
@@ -27,12 +29,16 @@ export async function POST(req: NextRequest) {
 
     // Parse request body
     const body = await req.json()
-    const { query, projectId, domain } = body
+    const { query, projectId, domain, format = 'text' } = body
 
     // Validate query
     if (!query || typeof query !== 'string' || query.trim().length === 0) {
       return NextResponse.json({ error: 'Query is required' }, { status: 400 })
     }
+
+    // Validate format
+    const validFormats: AnswerFormat[] = ['text', 'pdf', 'images', 'all']
+    const requestedFormat: AnswerFormat = validFormats.includes(format) ? format : 'text'
 
     // KRE is General domain only
     if (domain && domain !== 'general') {
@@ -64,9 +70,31 @@ export async function POST(req: NextRequest) {
       projectId: projectId || undefined,
     })
 
+    // Build multimodal answer if grounded answer exists
+    let multimodalAnswer
+    if (response.answer && response.context) {
+      const multimodalBuilder = new MultimodalAnswerBuilder()
+      
+      // Determine formats to generate
+      const formats: AnswerFormat[] = 
+        requestedFormat === 'all' 
+          ? ['text', 'pdf', 'images']
+          : requestedFormat === 'text'
+          ? ['text']
+          : [requestedFormat]
+
+      multimodalAnswer = await multimodalBuilder.build(
+        response.answer,
+        response.context,
+        query,
+        formats
+      )
+    }
+
     return NextResponse.json({
       success: true,
       ...response,
+      multimodal: multimodalAnswer, // Add multimodal answer
     })
   } catch (error: any) {
     console.error('[KRE-Search] Error:', error)

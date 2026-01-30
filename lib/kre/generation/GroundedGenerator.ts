@@ -13,6 +13,7 @@ import { ModelRouter } from './ModelRouter'
 import { HallucinationGuard } from './HallucinationGuard'
 import { RetryHandler } from './RetryHandler'
 import { PromptContract } from './PromptContract'
+import { ModelFallback } from '../fallback/ModelFallback'
 
 export class GroundedGenerator {
   private promptBuilder: PromptContractBuilder
@@ -21,6 +22,7 @@ export class GroundedGenerator {
   private modelRouter: ModelRouter
   private guard: HallucinationGuard
   private retryHandler: RetryHandler
+  private modelFallback: ModelFallback
 
   constructor() {
     this.promptBuilder = new PromptContractBuilder()
@@ -29,6 +31,7 @@ export class GroundedGenerator {
     this.modelRouter = new ModelRouter()
     this.guard = new HallucinationGuard()
     this.retryHandler = new RetryHandler()
+    this.modelFallback = new ModelFallback()
   }
 
   /**
@@ -39,10 +42,17 @@ export class GroundedGenerator {
     context: BuiltContext,
     normalizedQuery: NormalizedQuery
   ): Promise<GroundedAnswer> {
-    // Safety check: No context = return "not found"
+    // Safety check: No context = try fallback
     const contextCheck = this.guard.checkContext(context)
     if (!contextCheck.safe) {
       console.log(`[GroundedGenerator] Context check failed: ${contextCheck.reason}`)
+      
+      // If fallback is allowed, use LLM knowledge
+      if (contextCheck.fallbackAllowed && contextCheck.action === 'fallback') {
+        console.log('[GroundedGenerator] Using LLM fallback due to insufficient context')
+        return await this.generateWithLLMFallback(question, normalizedQuery)
+      }
+      
       return this.guard.getSafeDefaultAnswer()
     }
 
@@ -100,25 +110,22 @@ export class GroundedGenerator {
     input: GenerationInput,
     context: BuiltContext
   ): Promise<GroundedAnswer> {
-    // Get fallback model
-    const fallbackModel = this.modelRouter.getFallbackModel(modelConfig)
-    const fallbackPrompt = this.promptBuilder.buildFallback(input)
+    // Get fallback chain
+    const fallbackChain = this.modelFallback.getFallbackChain(modelConfig.model)
 
-    // Try with primary model and prompt
+    // Execute with fallback
     try {
-      return await this.retryHandler.executeWithModelFallback(
-        modelConfig,
-        fallbackModel,
-        async (model) => {
-          return await this.retryHandler.executeWithPromptFallback(
-            promptContract,
-            fallbackPrompt,
-            async (prompt) => {
-              return await this.callModel(model, prompt, input)
-            }
-          )
-        }
-      )
+      return await this.modelFallback.executeWithFallback(fallbackChain, async (model) => {
+        // Use retry handler for prompt fallback
+        const fallbackPrompt = this.promptBuilder.buildFallback(input)
+        return await this.retryHandler.executeWithPromptFallback(
+          promptContract,
+          fallbackPrompt,
+          async (prompt) => {
+            return await this.callModel(model, prompt, input)
+          }
+        )
+      })
     } catch (error: any) {
       console.error('[GroundedGenerator] All generation attempts failed:', error)
       return this.guard.getSafeDefaultAnswer()
@@ -200,5 +207,99 @@ export class GroundedGenerator {
     const response = await result.response
 
     return response.text()
+  }
+
+  /**
+   * Generate answer using LLM knowledge when retrieval fails (Perplexity-like fallback)
+   */
+  private async generateWithLLMFallback(
+    question: string,
+    normalizedQuery: NormalizedQuery
+  ): Promise<GroundedAnswer> {
+    try {
+      // Select model for fallback
+      const modelConfig = this.modelRouter.selectModel(
+        {
+          question,
+          context: [], // Empty context for fallback
+          queryType: normalizedQuery.queryType,
+        },
+        normalizedQuery
+      )
+
+      // Build fallback prompt that uses LLM knowledge with transparency
+      const fallbackPrompt = `You are a helpful AI assistant. Answer the following question based on your training data.
+
+IMPORTANT TRANSPARENCY REQUIREMENTS:
+1. Start your answer with: "⚠️ **Limited Sources** - This answer uses AI knowledge. For verified sources, configure web search APIs."
+2. Provide a helpful, accurate answer based on your training data
+3. Be transparent about limitations (e.g., "This information is based on training data up to [your knowledge cutoff date]")
+4. If the question is about recent events or requires current data, clearly state that you cannot access real-time information
+
+Question: ${question}
+
+Provide a comprehensive answer with the transparency notice at the beginning.`
+
+      // Create a simple prompt contract for fallback
+      const fallbackPromptContract: PromptContract = {
+        systemPrompt: 'You are a helpful AI assistant that provides accurate, transparent answers.',
+        userPrompt: fallbackPrompt,
+        temperature: 0.7,
+        maxTokens: 1500,
+      }
+
+      let rawOutput: string
+      if (modelConfig.provider === 'openai') {
+        rawOutput = await this.callOpenAI(modelConfig, fallbackPromptContract)
+      } else if (modelConfig.provider === 'google') {
+        rawOutput = await this.callGemini(modelConfig, fallbackPromptContract)
+      } else {
+        // Fallback to default answer if model not supported
+        return this.guard.getFallbackAnswer()
+      }
+
+      // Parse and format the answer (handle both JSON and plain text)
+      let answer: GroundedAnswer
+      
+      // Try to parse as JSON first (in case model returns structured output)
+      try {
+        const parsed = JSON.parse(rawOutput)
+        if (parsed.answer) {
+          answer = {
+            answer: parsed.answer,
+            citations: parsed.citations || [],
+            confidence: parsed.confidence ?? 0.65,
+            followups: parsed.followups || [],
+            metadata: {
+              modelUsed: modelConfig.name,
+              fallbackUsed: true,
+              fallbackReason: 'No retrieved sources available',
+            },
+          }
+        } else {
+          throw new Error('Invalid JSON structure')
+        }
+      } catch {
+        // If not JSON, treat as plain text answer
+        answer = {
+          answer: rawOutput.trim(),
+          citations: [],
+          confidence: 0.65, // Medium confidence for LLM fallback
+          followups: [],
+          metadata: {
+            modelUsed: modelConfig.name,
+            fallbackUsed: true,
+            fallbackReason: 'No retrieved sources available',
+          },
+        }
+      }
+
+      console.log('[GroundedGenerator] Generated fallback answer using LLM knowledge')
+      return answer
+    } catch (error: any) {
+      console.error('[GroundedGenerator] LLM fallback failed:', error)
+      // Return fallback answer as last resort
+      return this.guard.getFallbackAnswer()
+    }
   }
 }

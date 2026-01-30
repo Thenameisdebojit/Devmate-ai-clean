@@ -10,7 +10,8 @@ import { OutputValidator } from './OutputValidator'
 export interface GuardResult {
   safe: boolean
   reason?: string
-  action?: 'reject' | 'retry' | 'flag'
+  action?: 'reject' | 'retry' | 'flag' | 'fallback'
+  fallbackAllowed?: boolean
 }
 
 export class HallucinationGuard {
@@ -25,11 +26,21 @@ export class HallucinationGuard {
    * Check if context is sufficient
    */
   checkContext(context: BuiltContext): GuardResult {
-    if (context.chunks.length === 0) {
+    if (!context || !context.contextText || context.contextText.trim().length === 0) {
       return {
         safe: false,
         reason: 'No context provided',
-        action: 'reject',
+        action: 'fallback', // Allow fallback instead of reject
+        fallbackAllowed: true,
+      }
+    }
+    
+    if (!context.citations || context.citations.length === 0) {
+      return {
+        safe: false,
+        reason: 'No citations provided',
+        action: 'fallback', // Allow fallback instead of reject
+        fallbackAllowed: true,
       }
     }
 
@@ -37,11 +48,12 @@ export class HallucinationGuard {
       return {
         safe: false,
         reason: 'Context confidence too low',
-        action: 'reject',
+        action: 'fallback', // Allow fallback instead of reject
+        fallbackAllowed: true,
       }
     }
 
-    return { safe: true }
+    return { safe: true, fallbackAllowed: false }
   }
 
   /**
@@ -161,6 +173,25 @@ export class HallucinationGuard {
       citations: [],
       confidence: 0.0,
       followups: [],
+      metadata: {
+        fallbackUsed: false,
+      },
+    }
+  }
+
+  /**
+   * Get fallback answer (uses LLM knowledge with transparency)
+   */
+  getFallbackAnswer(): GroundedAnswer {
+    return {
+      answer: '⚠️ **Limited Sources** - This answer uses AI knowledge. For verified sources, configure web search APIs (TAVILY_API_KEY or BRAVE_API_KEY).',
+      citations: [],
+      confidence: 0.65, // Medium confidence for fallback
+      followups: [],
+      metadata: {
+        fallbackUsed: true,
+        fallbackReason: 'No retrieved sources available',
+      },
     }
   }
 }

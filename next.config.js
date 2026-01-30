@@ -23,6 +23,14 @@ const nextConfig = {
       }
     }
     
+    // pdfkit is handled via dynamic import, no need to mark as external
+    // The dynamic import in PDFGenerator.ts will handle it gracefully
+    
+    // Ignore optional dependencies that may not be installed
+    config.resolve.alias = {
+      ...config.resolve.alias,
+    }
+    
     return config
   },
   
@@ -30,6 +38,11 @@ const nextConfig = {
   onDemandEntries: {
     maxInactiveAge: 60 * 1000,
     pagesBufferLength: 5,
+  },
+  
+  // Optimize chunk generation
+  experimental: {
+    optimizePackageImports: ['@/app/components'],
   },
   
   async headers() {

@@ -140,22 +140,30 @@ export class ContextBuilder {
   }
 
   /**
-   * Calculate overall confidence
+   * Calculate overall confidence with source quality weighting
    */
   private calculateConfidence(chunks: ContextChunk[]): number {
     if (chunks.length === 0) return 0
 
-    // Weighted average (higher weight for top chunks)
+    // Weighted average (higher weight for top chunks) with source quality bonus
     let weightedSum = 0
     let weightSum = 0
 
     chunks.forEach((chunk, index) => {
-      const weight = 1 / (index + 1) // Higher weight for top results
+      const baseWeight = 1 / (index + 1) // Higher weight for top results
+      // Source quality bonus: web > kb > workspace
+      const sourceBonus = 
+        chunk.source === 'web' ? 0.1 : 
+        chunk.source === 'kb' ? 0.05 : 
+        0
+      const weight = baseWeight + sourceBonus
       weightedSum += chunk.confidence * weight
       weightSum += weight
     })
 
-    return weightSum > 0 ? weightedSum / weightSum : 0
+    const calculated = weightSum > 0 ? weightedSum / weightSum : 0
+    // Cap at 95% (never 100% to indicate some uncertainty)
+    return Math.min(0.95, calculated)
   }
 
   /**

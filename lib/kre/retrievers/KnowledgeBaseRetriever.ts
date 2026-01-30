@@ -43,15 +43,22 @@ export class KnowledgeBaseRetriever {
       // Generate query embedding
       const queryEmbedding = await this.embeddingService.embedText(query)
 
-      // Search vector store (General domain only)
-      const vectorResults = await this.vectorStore.search(queryEmbedding, {
+      // Build search options (only include groupIds if not empty)
+      const searchOptions: any = {
         limit: 20, // Get more candidates
         userId,
-        groupIds: userGroupIds,
         modality: 'text',
         domain: 'general', // Only General domain
         minScore: 0.5,
-      })
+      }
+      
+      // Only add groupIds if not empty (prevents MongoDB $in error)
+      if (userGroupIds && userGroupIds.length > 0) {
+        searchOptions.groupIds = userGroupIds
+      }
+
+      // Search vector store (General domain only)
+      const vectorResults = await this.vectorStore.search(queryEmbedding, searchOptions)
 
       // Convert to ContextChunk format
       for (const result of vectorResults) {
@@ -82,14 +89,22 @@ export class KnowledgeBaseRetriever {
         for (const subQuery of subQueries.slice(0, 2)) {
           try {
             const subEmbedding = await this.embeddingService.embedText(subQuery)
-            const subResults = await this.vectorStore.search(subEmbedding, {
+            
+            // Build search options (only include groupIds if not empty)
+            const subSearchOptions: any = {
               limit: 5,
               userId,
-              groupIds: userGroupIds,
               modality: 'text',
               domain: 'general',
               minScore: 0.5,
-            })
+            }
+            
+            // Only add groupIds if not empty
+            if (userGroupIds && userGroupIds.length > 0) {
+              subSearchOptions.groupIds = userGroupIds
+            }
+            
+            const subResults = await this.vectorStore.search(subEmbedding, subSearchOptions)
 
             for (const result of subResults) {
               const metadata = result.content?.metadata || {}

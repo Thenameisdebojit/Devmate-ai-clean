@@ -135,11 +135,17 @@ export class VectorStore {
     const filter: any = {}
     
     if (options.userId) {
-      filter.$or = [
+      const orConditions: any[] = [
         { userId: options.userId },
-        { groupIds: { $in: options.groupIds || [] } },
         { groupIds: { $size: 0 } }, // Public assets
       ]
+      
+      // Only add groupIds filter if not empty (MongoDB doesn't allow $in with empty array)
+      if (options.groupIds && options.groupIds.length > 0) {
+        orConditions.push({ groupIds: { $in: options.groupIds } })
+      }
+      
+      filter.$or = orConditions
     }
     if (options.modality) {
       filter.modality = options.modality
@@ -267,11 +273,17 @@ export class VectorStore {
     const filter: any = {}
     
     if (options.userId) {
-      filter.$or = [
+      const orConditions: any[] = [
         { userId: options.userId },
-        { groupIds: { $in: options.groupIds || [] } },
-        { groupIds: { $size: 0 } },
+        { groupIds: { $size: 0 } }, // Public assets
       ]
+      
+      // Only add groupIds filter if not empty (MongoDB doesn't allow $in with empty array)
+      if (options.groupIds && options.groupIds.length > 0) {
+        orConditions.push({ groupIds: { $in: options.groupIds } })
+      }
+      
+      filter.$or = orConditions
     }
     if (options.modality) {
       filter.modality = options.modality

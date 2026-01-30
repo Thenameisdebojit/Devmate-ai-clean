@@ -19,6 +19,8 @@ export interface GroundedAnswer {
     modelUsed?: string
     tokenCount?: number
     retryCount?: number
+    fallbackUsed?: boolean
+    fallbackReason?: string
   }
 }
 

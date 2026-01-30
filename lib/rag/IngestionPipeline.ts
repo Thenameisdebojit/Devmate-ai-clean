@@ -158,11 +158,14 @@ export class IngestionPipeline {
       // Update status to 'embedding'
       await this.updateKnowledgeAssetStatus(assetId, 'embedding', undefined, chunks.length)
 
-      // Embed and store each chunk
+      // Embed and store chunks (use batch embedding if available)
+      const { BatchEmbeddingService } = await import('./BatchEmbeddingService')
+      const batchEmbeddingService = new BatchEmbeddingService()
+
       for (const chunk of chunks) {
         try {
-          // Generate embedding for chunk
-          const embedding = await this.embeddingService.embedText(chunk.text)
+          // Generate embedding for chunk (with automatic batching)
+          const embedding = await batchEmbeddingService.embedText(chunk.text)
 
           // Store chunk in vector database
           await this.vectorStore.storeChunk({
