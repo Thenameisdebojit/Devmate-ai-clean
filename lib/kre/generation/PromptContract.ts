@@ -58,6 +58,45 @@ export class PromptContractBuilder {
   }
 
   /**
+   * Build strict prompt with explicit structure requirements (for retry)
+   */
+  buildStrictPrompt(input: GenerationInput, options: {
+    temperature?: number
+    maxTokens?: number
+  } = {}): PromptContract {
+    const strictSystemPrompt = `${SYSTEM_PROMPT}
+
+═══════════════════════════════════════════════════════════════
+STRICT STRUCTURE REQUIREMENTS (RETRY MODE):
+═══════════════════════════════════════════════════════════════
+Your answer MUST follow this exact structure:
+
+1. SUMMARY (1-2 sentences): Concise overview with citation [1]
+2. KEY POINTS (bullet list):
+   • Point 1 with citation [2]
+   • Point 2 with citation [3]
+   • Point 3 with citation [1]
+3. All factual claims MUST have citations
+4. Use bullet points (•) or numbered list
+5. No paragraphs without structure
+
+Example:
+"React is a JavaScript library [1]. Key features:
+• Component-based architecture [1]
+• Virtual DOM for performance [2]
+• One-way data binding [1]"`
+
+    const userPrompt = buildUserPrompt(input)
+
+    return {
+      systemPrompt: strictSystemPrompt,
+      userPrompt,
+      temperature: options.temperature || 0.1, // Even lower temperature for strict mode
+      maxTokens: options.maxTokens || 2000,
+    }
+  }
+
+  /**
    * Build fallback prompt (simpler, more direct)
    */
   buildFallback(input: GenerationInput): PromptContract {

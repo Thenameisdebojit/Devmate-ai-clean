@@ -44,11 +44,13 @@ export class KnowledgeBaseRetriever {
       const queryEmbedding = await this.embeddingService.embedText(query)
 
       // Build search options (only include groupIds if not empty)
+      // DOMAIN ISOLATION: Hardcoded to 'general' to ensure KRE only searches General domain
+      // Other domains use legacy RAG system via VectorStore directly
       const searchOptions: any = {
         limit: 20, // Get more candidates
         userId,
         modality: 'text',
-        domain: 'general', // Only General domain
+        domain: 'general', // Only General domain - KRE isolation
         minScore: 0.5,
       }
       

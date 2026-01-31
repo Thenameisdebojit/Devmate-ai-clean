@@ -53,9 +53,13 @@ export interface MultimodalAnswer {
   pdf?: PDFAnswer
   images: ImageAnswer[]
   confidence: number
+  citations?: CitationReference[]
+  followups?: string[]
   metadata: {
     generatedAt: Date
     formats: AnswerFormat[]
     query: string
+    pdfGenerated?: boolean
+    imageCount?: number
   }
 }

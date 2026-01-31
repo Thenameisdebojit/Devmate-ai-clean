@@ -57,6 +57,67 @@ export class HallucinationGuard {
   }
 
   /**
+   * Verify sentence-level citation coverage
+   */
+  verifySentenceCitations(
+    answer: GroundedAnswer,
+    context: BuiltContext
+  ): {
+    coverage: number // 0-1
+    uncitedSentences: string[]
+    hallucinationRate: number // 0-1
+    totalSentences: number
+  } {
+    // Split answer into sentences
+    const sentences = answer.answer
+      .split(/[.!?]+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 10) // Only meaningful sentences
+
+    if (sentences.length === 0) {
+      return {
+        coverage: 1.0,
+        uncitedSentences: [],
+        hallucinationRate: 0,
+        totalSentences: 0,
+      }
+    }
+
+    // Check each sentence for citations
+    const uncitedSentences: string[] = []
+    for (const sentence of sentences) {
+      // Skip if it's a "not found" sentence
+      if (sentence.toLowerCase().includes('not found') || 
+          sentence.toLowerCase().includes('not in the provided')) {
+        continue
+      }
+
+      // Check for citation markers
+      const hasCitation = /\[\d+\]/.test(sentence)
+      if (!hasCitation) {
+        uncitedSentences.push(sentence)
+      }
+    }
+
+    const totalSentences = sentences.length
+    const citedSentences = totalSentences - uncitedSentences.length
+    const coverage = totalSentences > 0 ? citedSentences / totalSentences : 1.0
+    const hallucinationRate = totalSentences > 0 ? uncitedSentences.length / totalSentences : 0
+
+    // Log if hallucination rate is high
+    if (hallucinationRate > 0.1) {
+      console.warn(`[HallucinationGuard] High hallucination rate: ${(hallucinationRate * 100).toFixed(1)}% (${uncitedSentences.length} uncited out of ${totalSentences} sentences)`)
+    }
+
+    return {
+      coverage,
+      uncitedSentences,
+      hallucinationRate,
+      totalSentences,
+    }
+  }
+
+  /**
    * Validate answer for hallucinations
    */
   validateAnswer(
@@ -121,6 +182,38 @@ export class HallucinationGuard {
         safe: true,
         reason: 'Answer is "not found" despite available context',
         action: 'flag',
+      }
+    }
+
+    // Check 7: Sentence-level citation verification
+    const sentenceCheck = this.verifySentenceCitations(answer, context)
+    
+    if (sentenceCheck.hallucinationRate > 0.1) {
+      // Log hallucination metrics
+      console.log('[HallucinationGuard]', JSON.stringify({
+        stage: 'hallucination_check',
+        coverage: sentenceCheck.coverage.toFixed(2),
+        uncitedSentences: sentenceCheck.uncitedSentences.length,
+        totalSentences: sentenceCheck.totalSentences,
+        hallucinationRate: sentenceCheck.hallucinationRate.toFixed(2),
+        action: 'dropped_uncited',
+        timestamp: Date.now()
+      }))
+
+      // Drop uncited sentences (Option A: safer)
+      if (sentenceCheck.uncitedSentences.length > 0) {
+        let cleanedAnswer = answer.answer
+        for (const uncited of sentenceCheck.uncitedSentences) {
+          // Remove uncited sentence (simple heuristic)
+          cleanedAnswer = cleanedAnswer.replace(uncited, '').replace(/\s+/g, ' ').trim()
+        }
+        answer.answer = cleanedAnswer
+
+        return {
+          safe: true,
+          reason: `Dropped ${sentenceCheck.uncitedSentences.length} uncited sentences (hallucination rate: ${(sentenceCheck.hallucinationRate * 100).toFixed(1)}%)`,
+          action: 'flag',
+        }
       }
     }
 

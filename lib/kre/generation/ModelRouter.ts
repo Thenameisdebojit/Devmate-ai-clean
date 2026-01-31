@@ -18,20 +18,31 @@ export class ModelRouter {
     const hasOpenAI = !!process.env.OPENAI_API_KEY
     const hasGemini = !!process.env.GEMINI_API_KEY
     const hasAnthropic = !!process.env.ANTHROPIC_API_KEY
+    
+    console.log('[ModelRouter]', JSON.stringify({
+      stage: 'model_selection',
+      intent: normalizedQuery.intent,
+      hasOpenAI,
+      hasGemini,
+      hasAnthropic,
+      timestamp: Date.now()
+    }))
 
     // Route based on query type
     switch (normalizedQuery.intent) {
       case 'code':
         // Code queries: prefer GPT (better at code synthesis)
         if (hasOpenAI) {
-          return {
+          const model = {
             name: 'gpt-4o',
-            provider: 'openai',
+            provider: 'openai' as const,
             model: 'gpt-4o',
             temperature: 0.1,
             maxTokens: 2000,
             supportsStructuredOutput: true,
           }
+          console.log('[ModelRouter] Selected:', model.name)
+          return model
         }
         // Fallback to Gemini
         if (hasGemini) {

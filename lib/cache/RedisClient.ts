@@ -68,9 +68,35 @@ export class RedisClient {
         console.warn('[RedisClient] Failed to connect to Redis:', err.message)
         console.warn('[RedisClient] Falling back to in-memory cache')
       })
+
+      // Verify connection with ping after a delay
+      setTimeout(async () => {
+        const pingResult = await this.ping()
+        if (!pingResult && process.env.NODE_ENV === 'production') {
+          console.error('[RedisClient] CRITICAL: Redis ping failed in production')
+          // In production, this should be monitored
+        } else if (!pingResult) {
+          console.warn('[RedisClient] Redis not available, using in-memory fallback')
+        } else {
+          console.log('[RedisClient] Redis connection verified')
+        }
+      }, 2000) // Wait 2s for connection
     } catch (error: any) {
       console.warn('[RedisClient] Redis not available:', error.message)
       console.warn('[RedisClient] Falling back to in-memory cache')
+    }
+  }
+
+  /**
+   * Ping Redis to verify connection
+   */
+  async ping(): Promise<boolean> {
+    if (!this.isAvailable()) return false
+    try {
+      const result = await this.client!.ping()
+      return result === 'PONG'
+    } catch {
+      return false
     }
   }
 

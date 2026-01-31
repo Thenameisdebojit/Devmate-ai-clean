@@ -33,12 +33,28 @@ export class RetryHandler {
 
     for (let attempt = 0; attempt <= opts.maxRetries; attempt++) {
       try {
-        return await fn()
+        const result = await fn()
+        if (attempt > 0) {
+          console.log('[RetryHandler]', JSON.stringify({
+            stage: 'retry_success',
+            attempt: attempt + 1,
+            maxRetries: opts.maxRetries,
+            timestamp: Date.now()
+          }))
+        }
+        return result
       } catch (error: any) {
         lastError = error
 
         // Don't retry on last attempt
         if (attempt === opts.maxRetries) {
+          console.log('[RetryHandler]', JSON.stringify({
+            stage: 'retry_exhausted',
+            attempt: attempt + 1,
+            maxRetries: opts.maxRetries,
+            error: error.message,
+            timestamp: Date.now()
+          }))
           break
         }
 
@@ -48,10 +64,14 @@ export class RetryHandler {
           opts.maxDelay
         )
 
-        console.log(
-          `[RetryHandler] Attempt ${attempt + 1} failed, retrying in ${delay}ms...`,
-          error.message
-        )
+        console.log('[RetryHandler]', JSON.stringify({
+          stage: 'retry_attempt',
+          attempt: attempt + 1,
+          maxRetries: opts.maxRetries,
+          delay,
+          error: error.message,
+          timestamp: Date.now()
+        }))
 
         await this.sleep(delay)
       }

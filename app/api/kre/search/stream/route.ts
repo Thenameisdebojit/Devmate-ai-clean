@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
       return new Response('Query is required', { status: 400 })
     }
 
-    // KRE is General domain only
+    // DOMAIN ISOLATION: KRE is General domain only
+    // This ensures KRE streaming is never used by other domains
     if (domain && domain !== 'general') {
       return new Response('KRE is only available for General domain', { status: 403 })
     }

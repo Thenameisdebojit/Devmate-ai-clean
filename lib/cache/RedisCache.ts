@@ -98,6 +98,15 @@ export class RedisCache {
         }
       } catch (error: any) {
         console.error('[RedisCache] Get error:', error.message)
+        // Log fallback usage
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('[RedisCache] Using in-memory fallback for get operation')
+        }
+      }
+    } else {
+      // Log fallback usage in development
+      if (process.env.NODE_ENV === 'development' && layer === 'query-answer') {
+        console.warn('[RedisCache] Redis unavailable, using in-memory fallback')
       }
     }
 
@@ -128,6 +137,11 @@ export class RedisCache {
         const success = await this.redis.set(cacheKey, compressed, config.ttl)
         if (success) {
           return true
+        }
+      } else {
+        // Log fallback usage in development
+        if (process.env.NODE_ENV === 'development' && layer === 'query-answer') {
+          console.warn('[RedisCache] Redis unavailable, using in-memory fallback for set operation')
         }
       }
 

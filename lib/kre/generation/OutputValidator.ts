@@ -4,8 +4,66 @@
  */
 
 import { GroundedAnswer, CitationReference, ValidationResult, GenerationInput } from './types'
+import { BuiltContext } from '../context/types'
 
 export class OutputValidator {
+  /**
+   * Validate answer structure (summary + bullets + citations)
+   */
+  validateAnswerStructure(answer: string): {
+    valid: boolean
+    errors: string[]
+    structure: {
+      hasSummary: boolean
+      hasBullets: boolean
+      hasCitations: boolean
+      isTooVerbose: boolean
+    }
+  } {
+    const errors: string[] = []
+    const structure = {
+      hasSummary: false,
+      hasBullets: false,
+      hasCitations: false,
+      isTooVerbose: false,
+    }
+
+    // Check for summary (first 1-2 sentences)
+    const sentences = answer.split(/[.!?]+/).filter(s => s.trim().length > 0)
+    if (sentences.length >= 1) {
+      structure.hasSummary = true
+    } else {
+      errors.push('Missing summary (first 1-2 sentences)')
+    }
+
+    // Check for bullet points or numbered list
+    const hasBullets = /[•\-\*]|^\d+\./m.test(answer)
+    const hasNumberedList = /^\d+\./m.test(answer)
+    structure.hasBullets = hasBullets || hasNumberedList
+    if (!structure.hasBullets && sentences.length > 3) {
+      errors.push('Missing bullet points or numbered list for explanations')
+    }
+
+    // Check for citations
+    const hasCitations = /\[\d+\]/.test(answer)
+    structure.hasCitations = hasCitations
+    if (!hasCitations && !answer.toLowerCase().includes('not found')) {
+      errors.push('Missing inline citations [1], [2], etc.')
+    }
+
+    // Check if too verbose
+    structure.isTooVerbose = answer.length > 2000
+    if (structure.isTooVerbose) {
+      errors.push('Answer is too verbose (> 2000 chars)')
+    }
+
+    return {
+      valid: errors.length === 0,
+      errors,
+      structure,
+    }
+  }
+
   /**
    * Validate and parse LLM output
    */
@@ -20,14 +78,27 @@ export class OutputValidator {
 
       // Parse JSON
       const parsed = JSON.parse(jsonText.trim())
+      
+      console.log('[OutputValidator]', JSON.stringify({
+        stage: 'validation',
+        hasJson: !!jsonMatch,
+        outputLength: rawOutput.length,
+        timestamp: Date.now()
+      }))
 
       // Validate structure
       const structureError = this.validateStructure(parsed)
       if (structureError) {
+        console.log('[OutputValidator]', JSON.stringify({
+          stage: 'validation_failed',
+          reason: 'structure',
+          error: structureError,
+          timestamp: Date.now()
+        }))
         return { valid: false, error: structureError }
       }
 
-      const answer: GroundedAnswer = {
+      const rawAnswer: GroundedAnswer = {
         answer: parsed.answer || '',
         citations: parsed.citations || [],
         confidence: parsed.confidence ?? 0,
@@ -35,20 +106,76 @@ export class OutputValidator {
       }
 
       // Validate citations exist in context
-      const citationError = this.validateCitations(answer.citations, input)
+      const citationError = this.validateCitations(rawAnswer.citations, input)
       if (citationError) {
+        console.log('[OutputValidator]', JSON.stringify({
+          stage: 'validation_failed',
+          reason: 'citations',
+          error: citationError,
+          timestamp: Date.now()
+        }))
         return { valid: false, error: citationError }
       }
 
-      // Validate confidence range
-      if (answer.confidence < 0 || answer.confidence > 1) {
-        return { valid: false, error: `Confidence must be between 0 and 1, got ${answer.confidence}` }
+      // Validate raw confidence range
+      if (rawAnswer.confidence < 0 || rawAnswer.confidence > 1) {
+        const error = `Confidence must be between 0 and 1, got ${rawAnswer.confidence}`
+        console.log('[OutputValidator]', JSON.stringify({
+          stage: 'validation_failed',
+          reason: 'confidence_range',
+          error,
+          timestamp: Date.now()
+        }))
+        return { valid: false, error }
       }
 
       // Validate answer is not empty (unless confidence is 0)
-      if (answer.answer.trim().length === 0 && answer.confidence > 0) {
-        return { valid: false, error: 'Answer cannot be empty when confidence > 0' }
+      if (rawAnswer.answer.trim().length === 0 && rawAnswer.confidence > 0) {
+        const error = 'Answer cannot be empty when confidence > 0'
+        console.log('[OutputValidator]', JSON.stringify({
+          stage: 'validation_failed',
+          reason: 'empty_answer',
+          error,
+          timestamp: Date.now()
+        }))
+        return { valid: false, error }
       }
+
+      // Validate answer structure (only for non-"not found" answers)
+      if (!this.isNotFound(rawAnswer)) {
+        const structureCheck = this.validateAnswerStructure(rawAnswer.answer)
+        if (!structureCheck.valid) {
+          console.log('[OutputValidator]', JSON.stringify({
+            stage: 'structure_validation_failed',
+            errors: structureCheck.errors,
+            structure: structureCheck.structure,
+            timestamp: Date.now()
+          }))
+          // Return invalid to trigger retry in GroundedGenerator
+          return { 
+            valid: false, 
+            error: `Answer structure invalid: ${structureCheck.errors.join(', ')}` 
+          }
+        } else {
+          console.log('[OutputValidator]', JSON.stringify({
+            stage: 'structure_validation_success',
+            structure: structureCheck.structure,
+            timestamp: Date.now()
+          }))
+        }
+      }
+
+      // Note: Confidence calibration will be done in GroundedGenerator after context is available
+      // For now, return raw answer
+      const answer = rawAnswer
+
+      console.log('[OutputValidator]', JSON.stringify({
+        stage: 'validation_success',
+        answerLength: answer.answer.length,
+        citationsCount: answer.citations.length,
+        rawConfidence: answer.confidence,
+        timestamp: Date.now()
+      }))
 
       return { valid: true, parsed: answer }
     } catch (error: any) {
@@ -153,6 +280,74 @@ export class OutputValidator {
     return {
       valid: missing.length === 0,
       missing,
+    }
+  }
+
+  /**
+   * Calibrate confidence based on multiple signals
+   */
+  calibrateConfidence(
+    rawConfidence: number,
+    context: BuiltContext,
+    answer: GroundedAnswer,
+    input: GenerationInput
+  ): { calibrated: number; disclaimerAdded: boolean; breakdown: any } {
+    // Calculate citation coverage
+    const sentences = answer.answer.split(/[.!?]+/).filter(s => s.trim().length > 10)
+    const citationMarkers = this.extractCitationMarkers(answer.answer)
+    const citationCoverage = sentences.length > 0 
+      ? Math.min(1, citationMarkers.length / sentences.length)
+      : 0
+
+    // Calculate answer length ratio
+    const answerLengthRatio = context.contextText.length > 0
+      ? Math.min(1, (answer.answer.length / context.contextText.length) * 2)
+      : 0.5
+
+    // Fallback penalty
+    const fallbackPenalty = answer.metadata?.fallbackUsed ? 0.8 : 1.0
+
+    // Context quality (from Phase 2)
+    const contextQuality = context.qualityScore || 0.5
+
+    // Calibrate confidence
+    const calibrated =
+      (rawConfidence * 0.3) +           // LLM's own confidence (30%)
+      (contextQuality * 0.3) +          // Context quality (30%)
+      (citationCoverage * 0.2) +        // Citation coverage (20%)
+      (answerLengthRatio * 0.1) +        // Answer vs context ratio (10%)
+      (fallbackPenalty * 0.1)           // Fallback usage penalty (10%)
+
+    // Normalize to 0-1
+    const normalized = Math.max(0, Math.min(1, calibrated))
+
+    // Auto-add disclaimer if confidence < 0.4
+    let disclaimerAdded = false
+    if (normalized < 0.4 && !answer.answer.includes('⚠️')) {
+      answer.answer = `⚠️ **Low Confidence** - This answer is based on limited sources.\n\n${answer.answer}`
+      disclaimerAdded = true
+    }
+
+    const breakdown = {
+      rawConfidence,
+      calibratedConfidence: normalized,
+      contextQuality,
+      citationCoverage,
+      answerLengthRatio,
+      fallbackPenalty,
+      disclaimerAdded,
+    }
+
+    console.log('[OutputValidator]', JSON.stringify({
+      stage: 'confidence_calibration',
+      ...breakdown,
+      timestamp: Date.now()
+    }))
+
+    return {
+      calibrated: normalized,
+      disclaimerAdded,
+      breakdown,
     }
   }
 }

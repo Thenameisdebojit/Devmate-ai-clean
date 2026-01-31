@@ -155,7 +155,32 @@ export class KREEngine {
         }
       } catch (genError: any) {
         console.error('[KREEngine] Generation failed:', genError)
-        // Continue without answer, return context only
+        // If generation fails, try LLM fallback directly
+        if (!groundedAnswer) {
+          console.log('[KREEngine] Attempting direct LLM fallback after generation failure')
+          try {
+            // Access private method via type assertion (needed for error recovery)
+            const generator = this.groundedGenerator as any
+            groundedAnswer = await generator.generateWithLLMFallback(query, normalizedQuery)
+          } catch (fallbackError: any) {
+            console.error('[KREEngine] LLM fallback also failed:', fallbackError)
+            // Use guard's fallback answer as last resort
+            const guard = (this.groundedGenerator as any).guard
+            groundedAnswer = guard.getFallbackAnswer()
+          }
+        }
+      }
+
+      // If no answer generated, use fallback
+      if (!groundedAnswer) {
+        console.warn('[KREEngine] No answer generated, using fallback')
+        groundedAnswer = {
+          answer: '⚠️ **Limited Sources** - This answer uses AI knowledge. For verified sources, configure web search APIs (TAVILY_API_KEY or BRAVE_API_KEY).',
+          citations: [],
+          confidence: 0.65,
+          followups: [],
+          metadata: { fallbackUsed: true, fallbackReason: 'Generation failed' }
+        }
       }
 
       // 8. Calculate confidence (accounting for fallback mode)

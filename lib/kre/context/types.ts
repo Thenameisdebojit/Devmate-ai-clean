@@ -28,6 +28,7 @@ export interface BuiltContext {
   citations: Citation[]
   citationMappings: CitationMapping[]
   confidence: number
+  qualityScore: number // 0-1, computed quality metric
   sources: {
     web: number
     kb: number

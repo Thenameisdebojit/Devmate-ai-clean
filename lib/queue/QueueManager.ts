@@ -69,6 +69,7 @@ const QUEUE_CONFIGS: Record<QueueType, QueueConfig> = {
 export class QueueManager {
   private queues: Map<QueueType, Queue> = new Map()
   private workers: Map<QueueType, Worker> = new Map()
+  private registeredWorkers: Set<QueueType> = new Set()
   private redisClient: ReturnType<typeof getRedisClient>
 
   constructor() {
@@ -200,7 +201,35 @@ export class QueueManager {
       console.error(`[QueueManager] Job ${job?.id} failed in ${queueType} queue:`, err.message)
     })
 
+    worker.on('active', (job) => {
+      console.log(`[QueueManager] Job ${job.id} started in ${queueType} queue`)
+    })
+
+    worker.on('completed', (job) => {
+      console.log(`[QueueManager] Job ${job.id} completed in ${queueType} queue`)
+    })
+
     this.workers.set(queueType, worker)
+    this.registeredWorkers.add(queueType)
+    console.log(`[QueueManager] Worker registered for ${queueType}`)
+  }
+
+  /**
+   * Get registered workers
+   */
+  getRegisteredWorkers(): QueueType[] {
+    return Array.from(this.registeredWorkers)
+  }
+
+  /**
+   * Check workers health
+   */
+  async checkWorkersHealth(): Promise<{ [key in QueueType]: boolean }> {
+    const health: any = {}
+    for (const queueType of Object.keys(QUEUE_CONFIGS) as QueueType[]) {
+      health[queueType] = this.registeredWorkers.has(queueType)
+    }
+    return health
   }
 
   /**

@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
     // Parse request body
     const body = await req.json()
-    const { query, projectId, domain, format = 'text' } = body
+    const { query, projectId, domain, format = 'all' } = body
 
     // Validate query
     if (!query || typeof query !== 'string' || query.trim().length === 0) {
@@ -38,9 +38,11 @@ export async function POST(req: NextRequest) {
 
     // Validate format
     const validFormats: AnswerFormat[] = ['text', 'pdf', 'images', 'all']
-    const requestedFormat: AnswerFormat = validFormats.includes(format) ? format : 'text'
+    const requestedFormat: AnswerFormat = validFormats.includes(format) ? format : 'all'
 
-    // KRE is General domain only
+    // DOMAIN ISOLATION: KRE is General domain only
+    // This ensures KRE is never used by other domains (research, data-science, etc.)
+    // Other domains use the legacy RAG system via /api/rag/search
     if (domain && domain !== 'general') {
       return NextResponse.json(
         { error: 'KRE is only available for General domain' },
@@ -75,20 +77,22 @@ export async function POST(req: NextRequest) {
     if (response.answer && response.context) {
       const multimodalBuilder = new MultimodalAnswerBuilder()
       
-      // Determine formats to generate
-      const formats: AnswerFormat[] = 
-        requestedFormat === 'all' 
-          ? ['text', 'pdf', 'images']
-          : requestedFormat === 'text'
-          ? ['text']
-          : [requestedFormat]
-
       multimodalAnswer = await multimodalBuilder.build(
         response.answer,
         response.context,
         query,
-        formats
+        requestedFormat,
+        String(user._id),
+        userGroupIds
       )
+
+      // Add citations and followups from grounded answer
+      if (response.answer.citations) {
+        multimodalAnswer.citations = response.answer.citations
+      }
+      if (response.answer.followups) {
+        multimodalAnswer.followups = response.answer.followups
+      }
     }
 
     return NextResponse.json({
