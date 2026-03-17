@@ -7,8 +7,16 @@ import ThemeProvider from './components/ThemeProvider'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Devmate v2.0 - AI Coding Assistant',
-  description: 'AI-powered coding assistant with generation, explanation, rewriting, and fixing capabilities',
+  title: 'Devmate AI',
+  description: 'AI-powered workspace for developers with chat, projects, and code tools',
+  icons: {
+    icon: [
+      { url: '/devmate-app-icon.svg', type: 'image/svg+xml' },
+      { url: '/icon.svg', rel: 'shortcut icon' },
+    ],
+    shortcut: '/icon.svg',
+    apple: '/devmate-app-icon.svg',
+  },
 }
 
 export default function RootLayout({

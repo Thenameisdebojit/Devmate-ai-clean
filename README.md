@@ -21,6 +21,9 @@ A modern, full-stack AI coding assistant powered by **OpenAI GPT-5** and **Googl
    - `MONGODB_URI` - Get from https://www.mongodb.com/cloud/atlas
    - `JWT_SECRET` - Any random secure string (32+ characters)
    - `USE_AI_ORCHESTRATOR` - Set to `true` to enable hybrid AI routing (recommended)
+   - **KRE / Upload / Audio (when using start.bat):** `REDIS_URL=redis://localhost:6380/0`, `UPLOAD_SERVICE_URL=http://localhost:8000`
+   - **Audio speaker diarization (optional):** `HUGGINGFACE_TOKEN` - Get from https://huggingface.co/settings/tokens (accept model conditions for pyannote/speaker-diarization-3.1)
+   - You can copy from `example.env` which lists all variables including these.
 
 3. **Run the quick setup checker:**
    ```bash

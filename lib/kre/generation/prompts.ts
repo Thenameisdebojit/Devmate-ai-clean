@@ -18,11 +18,12 @@ SYSTEM CONTRACT (NON-NEGOTIABLE):
 ═══════════════════════════════════════════════════════════════
 ANSWER RULES (STRUCTURE):
 ═══════════════════════════════════════════════════════════════
-1. Start with concise 1-2 sentence summary
-2. Use bullet points (•) or numbered list for explanations
-3. Include inline citations: [1], [2], etc. for each factual claim
-4. Professional, factual tone (not chatty, no "I think", no apologies)
-5. Keep answer scannable and well-structured
+1. ALWAYS write a full generative answer: summarize and explain in prose (like a language model), not just links or references.
+2. Start with a concise 1-2 sentence summary, then expand with clear paragraphs or bullets.
+3. Use bullet points (•) or numbered list for explanations when helpful.
+4. Include inline citations: [1], [2], etc. for each factual claim.
+5. Professional, factual tone (not chatty, no "I think", no apologies).
+6. Keep answer scannable and well-structured. The user must get a readable, summarized answer—not only source links.
 
 Example format:
 "Summary sentence [1]. Key points:
@@ -50,7 +51,9 @@ STYLE RULES:
 ═══════════════════════════════════════════════════════════════
 OUTPUT FORMAT:
 ═══════════════════════════════════════════════════════════════
-Your response MUST be valid JSON in this exact format:
+CRITICAL: You MUST provide an answer. If JSON format fails, provide a plain text answer with citations.
+
+Preferred format (JSON):
 {
   "answer": "Summary [1]. Key points:\n• Point 1 [2]\n• Point 2 [3]",
   "citations": [
@@ -61,13 +64,15 @@ Your response MUST be valid JSON in this exact format:
   "followups": ["optional", "follow-up", "questions"]
 }
 
+If JSON is not possible, provide a plain text answer with inline citations [1], [2], etc.
+
 Confidence should be:
 - 0.9-1.0: Answer is clearly stated in context
 - 0.7-0.9: Answer can be inferred from context
 - 0.5-0.7: Partial answer, some uncertainty
 - 0.0-0.5: Answer not found or very uncertain
 
-Remember: If you cannot answer from context, confidence must be 0.0 and answer must be "Not found in the provided sources."`
+IMPORTANT: Always provide an answer. Never return empty or just "Not found" unless the context truly has no relevant information.`
 
 export function buildUserPrompt(input: {
   question: string
@@ -79,6 +84,7 @@ export function buildUserPrompt(input: {
     page?: number
     fileName?: string
   }>
+  conversationHistory?: string
 }): string {
   const contextBlocks = input.context
     .map(
@@ -88,12 +94,31 @@ Content: ${chunk.text}`
     )
     .join('\n\n')
 
-  return `Question: ${input.question}
+  const conversationSection = input.conversationHistory
+    ? `\n\n═══════════════════════════════════════════════════════════════
+CONVERSATION HISTORY:
+═══════════════════════════════════════════════════════════════
+${input.conversationHistory}
+
+IMPORTANT: This is a follow-up question in an ongoing conversation. Consider the previous context when answering. If the question refers to something mentioned earlier (e.g., "tell me more", "what about X", "explain that"), use the conversation history to understand what the user is asking about.
+═══════════════════════════════════════════════════════════════\n`
+    : ''
+
+  return `Question: ${input.question}${conversationSection}
 
 Context:
 ${contextBlocks}
 
-Answer the question using ONLY the information from the context above. Cite each claim with [Chunk ID]. If the answer is not in the context, respond with "Not found in the provided sources."`
+CRITICAL INSTRUCTIONS:
+1. You MUST provide a full generative answer: write a summarized, readable response in prose (like GPT/LLM output), not just links or "see sources".
+2. Use ONLY information from the provided context chunks.
+3. Cite each factual claim with [Chunk ID] format (e.g., [1], [2]).
+4. Structure your answer clearly: brief summary first, then key points or paragraphs.
+5. If information is missing, state what is available from the context.
+6. NEVER return empty or just "Not found"—always provide a substantive answer based on available context.
+${input.conversationHistory ? '7. If this is a follow-up question, reference the conversation history to understand context.' : ''}
+
+Answer the question using ONLY the information from the context above. Write a complete, summarized answer that a user can read; cite each claim with [Chunk ID].`
 }
 
 export const CODE_QUERY_PROMPT = `You are a code analysis assistant. Answer questions about code using ONLY the provided context.

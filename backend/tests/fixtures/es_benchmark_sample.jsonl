@@ -1,0 +1,3 @@
+{"query": "machine learning applications", "relevant_doc_ids": ["doc1", "doc2", "doc3"]}
+{"query": "python programming tutorial", "relevant_doc_ids": ["doc4", "doc5"]}
+{"query": "quantum computing breakthroughs", "relevant_doc_ids": ["doc6", "doc7", "doc8", "doc9"]}

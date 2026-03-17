@@ -63,6 +63,8 @@ export interface KREResponse {
   executionTime: number
   context?: import('./context/types').BuiltContext // Phase 2: Built context
   answer?: import('./generation/types').GroundedAnswer // Phase 3: Grounded answer
+  /** Unique id for this answer; used for "Was this accurate?" feedback (Phase 2 production). */
+  answerId?: string
 }
 
 export interface RetrieverResult {

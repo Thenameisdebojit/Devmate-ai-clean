@@ -1,0 +1,45 @@
+# Pre-commit hooks – General Domain RAG (Phase 1)
+# Install: pre-commit install
+# Run manually: pre-commit run --all-files
+# Scope: backend (Python); root lint for frontend is optional below
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: detect-private-key
+      - id: detect-aws-credentials
+      - id: no-commit-to-branch
+        args: [--branch, main]
+        exclude: ^(docs/|\.github/).*
+
+  - repo: local
+    hooks:
+      - id: backend-black
+        name: backend black
+        entry: bash -c 'cd backend && poetry run black --check .'
+        language: system
+        files: ^backend/.*\.py$
+      - id: backend-isort
+        name: backend isort
+        entry: bash -c 'cd backend && poetry run isort --check-only .'
+        language: system
+        files: ^backend/.*\.py$
+      - id: backend-ruff
+        name: backend ruff
+        entry: bash -c 'cd backend && poetry run ruff check .'
+        language: system
+        files: ^backend/.*\.py$
+
+# Optional: run frontend lint on JS/TS (uncomment if pre-commit has npm)
+#  - repo: local
+#    hooks:
+#      - id: frontend-lint
+#        name: frontend eslint
+#        entry: npm run lint
+#        language: system
+#        files: ^(app|lib|components)/.*\.(ts|tsx|js|jsx)$

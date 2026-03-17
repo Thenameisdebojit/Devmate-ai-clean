@@ -11,70 +11,110 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/cjs/styles/prism'
 import AnswerFirstLayout from './AnswerFirstLayout'
 import InlineCitations from './InlineCitations'
+import TrustMetricsBar from './TrustMetricsBar'
+import AnswerFeedbackBar from './AnswerFeedbackBar'
 import { GroundedAnswer } from '@/lib/kre/generation/types'
+import { useTTS, stripMarkdownForTTS } from '@/app/hooks/useTTS'
 
 interface KREAnswerDisplayProps {
   answer: GroundedAnswer
   query?: string
+  /** Unique id for this answer (for "Was this accurate?" feedback). When set, feedback bar is shown. */
+  answerId?: string
+  onCitationClick?: (index: number) => void
 }
 
-export default function KREAnswerDisplay({ answer, query }: KREAnswerDisplayProps) {
-  // Check if fallback was used
-  const usedFallback = answer.metadata?.fallbackUsed === true
-  const fallbackReason = answer.metadata?.fallbackReason
-
-  // Process answer text to extract citations
-  const processAnswerText = (text: string) => {
-    // Citation markers are already in the text as [1], [2], etc.
-    return text
+export default function KREAnswerDisplay({ answer, query, answerId, onCitationClick }: KREAnswerDisplayProps) {
+  const { speak, stop, isSpeaking } = useTTS()
+  const answerText = answer.answer?.trim() || ''
+  
+  // CRITICAL FIX: Always show answer if it exists, even if it's short or contains warnings
+  // Only show empty state if answer is truly empty
+  if (!answerText || answerText.length === 0) {
+    return (
+      <AnswerFirstLayout>
+        <div className="p-6">
+          <p className="text-gray-600 dark:text-gray-400">
+            No answer generated. Please try rephrasing your query or check your search scope.
+          </p>
+        </div>
+      </AnswerFirstLayout>
+    )
+  }
+  
+  // Clean answer text (remove warning prefix if present, but keep the rest)
+  let cleanAnswer = answerText
+  
+  // Only remove warning if it's at the very start and there's more content
+  if (answerText.startsWith('⚠️')) {
+    const parts = answerText.split('\n\n')
+    if (parts.length > 1) {
+      const afterWarning = parts.slice(1).join('\n\n')
+      if (afterWarning.trim().length > 20) {
+        cleanAnswer = afterWarning.trim()
+      }
+    } else {
+      // If it's just the warning, try to remove it but keep something
+      cleanAnswer = answerText.replace(/⚠️\s*\*\*Limited Sources\*\*[^.]*\./g, '').trim()
+      if (cleanAnswer.length < 20) {
+        // If removal left nothing, use original
+        cleanAnswer = answerText
+      }
+    }
+  }
+  
+  // Ensure we always have content to display
+  if (cleanAnswer.length < 20) {
+    cleanAnswer = answerText
   }
 
   return (
     <AnswerFirstLayout>
-      <div className="p-6 md:p-8">
-        {/* Fallback Warning */}
-        {usedFallback && (
-          <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-            <div className="flex items-start gap-3">
-              <svg
-                className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <div className="flex-1">
-                <h4 className="text-sm font-semibold text-yellow-800 dark:text-yellow-300 mb-1">
-                  Limited Sources
-                </h4>
-                <p className="text-sm text-yellow-700 dark:text-yellow-400">
-                  {fallbackReason || 'This answer uses AI knowledge. For verified sources, configure web search APIs (TAVILY_API_KEY or BRAVE_API_KEY).'}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Source Count Badge */}
-        {answer.citations && answer.citations.length > 0 && (
-          <div className="mb-4 flex items-center gap-2">
-            <span className="text-sm text-gray-600 dark:text-gray-400">
-              {answer.citations.length} source{answer.citations.length !== 1 ? 's' : ''}
-            </span>
-            {usedFallback && (
-              <span className="text-xs px-2 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 rounded-full">
-                AI Knowledge
-              </span>
+      <div>
+        {/* Read aloud (TTS) + Trust Metrics */}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => (isSpeaking ? stop() : speak(stripMarkdownForTTS(cleanAnswer)))}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            aria-label={isSpeaking ? 'Stop speaking' : 'Read aloud'}
+            title={isSpeaking ? 'Stop speaking' : 'Read aloud'}
+          >
+            {isSpeaking ? (
+              <>
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+                Stop
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>
+                Read aloud
+              </>
             )}
+          </button>
+        </div>
+        {answer.confidence !== undefined && (
+          <div className="mb-6">
+            <TrustMetricsBar
+              confidence={answer.confidence}
+              hallucinationScore={answer.metadata?.hallucinationScore}
+              consensusScore={answer.metadata?.consensusScore}
+              confidenceLevel={answer.metadata?.confidenceLevel}
+            />
           </div>
         )}
 
-        {/* Answer Text */}
-        <div className="prose prose-lg dark:prose-invert max-w-none">
+        {/* Answer Text - Perplexity-style clean formatting */}
+        <div className="prose prose-lg dark:prose-invert max-w-none 
+                        prose-p:text-gray-900 dark:prose-p:text-gray-100
+                        prose-p:leading-[1.6] prose-p:text-base prose-p:mb-4
+                        prose-headings:font-semibold prose-headings:text-gray-900 dark:prose-headings:text-gray-100 prose-headings:mb-3 prose-headings:mt-6
+                        prose-h3:text-xl prose-h4:text-lg
+                        prose-strong:text-gray-900 dark:prose-strong:text-gray-100
+                        prose-a:text-[#21808d] dark:prose-a:text-[#21808d] prose-a:no-underline hover:prose-a:underline
+                        prose-ul:list-disc prose-ul:ml-6 prose-ul:mb-4
+                        prose-ol:list-decimal prose-ol:ml-6 prose-ol:mb-4
+                        prose-li:mb-2">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
@@ -85,18 +125,32 @@ export default function KREAnswerDisplay({ answer, query }: KREAnswerDisplayProp
                     style={vscDarkPlus}
                     language={match[1]}
                     PreTag="div"
-                    className="rounded-lg"
+                    className="rounded-lg my-4"
                     {...props}
                   >
                     {String(children).replace(/\n$/, '')}
                   </SyntaxHighlighter>
                 ) : (
-                  <code className={className} {...props}>
+                  <code className={`${className} bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded text-sm`} {...props}>
                     {children}
                   </code>
                 )
               },
-              // Custom rendering for citations
+              // Enhanced paragraph rendering
+              p({ node, children }: any) {
+                return <p className="mb-4 leading-relaxed">{children}</p>
+              },
+              // Enhanced heading rendering
+              h1({ node, children }: any) {
+                return <h1 className="text-2xl font-semibold mb-4 mt-6 first:mt-0">{children}</h1>
+              },
+              h2({ node, children }: any) {
+                return <h2 className="text-xl font-semibold mb-3 mt-5 first:mt-0">{children}</h2>
+              },
+              h3({ node, children }: any) {
+                return <h3 className="text-lg font-semibold mb-2 mt-4 first:mt-0">{children}</h3>
+              },
+              // Custom rendering for citations (keep inline)
               text({ node, children }: any) {
                 // Check if text contains citation markers
                 const text = String(children)
@@ -107,37 +161,24 @@ export default function KREAnswerDisplay({ answer, query }: KREAnswerDisplayProp
               },
             }}
           >
-            {processAnswerText(answer.answer)}
+            {cleanAnswer}
           </ReactMarkdown>
         </div>
 
-        {/* Inline Citations */}
+        {/* Inline Citations - Perplexity-style (small, inline, no label) */}
         {answer.citations && answer.citations.length > 0 && (
-          <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+          <div className="mt-6 pt-4 border-t border-gray-200/50 dark:border-gray-800/50">
             <InlineCitations
-              answerText={answer.answer}
+              answerText={cleanAnswer}
               citations={answer.citations}
+              onCitationClick={onCitationClick}
             />
           </div>
         )}
 
-        {/* Follow-up Questions */}
-        {answer.followups && answer.followups.length > 0 && (
-          <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-              Follow-up Questions
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {answer.followups.map((followup, index) => (
-                <button
-                  key={index}
-                  className="px-3 py-1.5 text-sm bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-                >
-                  {followup}
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* Was this accurate? — Phase 2 production feedback */}
+        {answerId && (
+          <AnswerFeedbackBar answerId={answerId} query={query} showComment={true} />
         )}
       </div>
     </AnswerFirstLayout>

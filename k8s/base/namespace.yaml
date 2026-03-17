@@ -1,0 +1,9 @@
+# Option B – EKS/K8s base: namespace for Devmate General Domain
+# Apply: kubectl apply -f k8s/base/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devmate-general
+  labels:
+    app.kubernetes.io/name: devmate-general
+    app.kubernetes.io/part-of: devmate

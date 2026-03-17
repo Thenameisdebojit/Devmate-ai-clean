@@ -1,0 +1,32 @@
+# Option B – Elasticsearch production-oriented settings
+# Use with docker-compose or K8s env; for single-node (no cluster) deployment.
+# For EKS/OpenSearch or managed ES, map these to your provider's options.
+
+# Cluster and node
+cluster.name: devmate-general
+node.name: node-1
+
+# Network (single-node)
+network.host: 0.0.0.0
+http.port: 9200
+
+# Discovery (single-node; for multi-node use discovery.seed_hosts)
+discovery.type: single-node
+
+# Security (disable for internal network; enable and set certs for production HTTPS)
+xpack.security.enabled: false
+# xpack.security.http.ssl.enabled: true
+# xpack.security.transport.ssl.enabled: true
+
+# Heap (set via ES_JAVA_OPTS in env: -Xms2g -Xmx2g)
+# bootstrap.memory_lock: true
+# (requires ulimits memlock in container)
+
+# Index defaults (optional)
+# index.number_of_shards: 1
+# index.number_of_replicas: 0
+
+# Production recommendations (when running in cluster):
+# - Set discovery.seed_hosts and cluster.initial_master_nodes for multi-node
+# - Enable xpack.security and TLS for any exposed ES
+# - Use persistent volumes for data path

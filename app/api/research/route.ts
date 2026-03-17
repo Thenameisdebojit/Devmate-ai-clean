@@ -388,16 +388,16 @@ export async function POST(req: NextRequest) {
     // Handle legacy model names and map to new format
     if (modelToUse === 'gemini-2.5-flash-exp' || modelToUse === 'gemini-2.0-flash-exp') {
       modelToUse = 'gemini-2.5-flash'
-    } else if (modelToUse === 'gpt-4o' || modelToUse === 'gpt-4o-mini') {
-      modelToUse = 'gpt-5.1' // GPT-4o removed, map to GPT-5.1
+    } else if (modelToUse === 'gpt-4o' || modelToUse === 'gpt-4o-mini' || modelToUse === 'gpt-5.1') {
+      modelToUse = 'gpt-5.2'
     } else if (modelToUse === 'chatgpt-5' || modelToUse === 'gpt-5') {
-      modelToUse = 'gpt-5.1'
+      modelToUse = 'gpt-5.2'
     } else if (modelToUse === 'gemini-2.5-pro') {
       modelToUse = 'gemini-3-pro' // Map old 2.5 Pro to new 3 Pro
     } else if (modelToUse === 'gemini-1.5-pro' || modelToUse === 'gemini-1.5-flash') {
       modelToUse = 'gemini-2.5-flash' // Gemini 1.5 models removed, map to 2.5 Flash
-    } else if (modelToUse === 'grok-2-1212' || modelToUse === 'grok-2') {
-      modelToUse = 'grok-4' // Grok 2 removed, map to Grok 4
+    } else if (modelToUse === 'grok-2-1212' || modelToUse === 'grok-2' || modelToUse === 'grok-4') {
+      modelToUse = 'grok-4.1' // Grok 2/4 removed, map to Grok 4.1
     }
 
     // Wrap entire research flow in timeout

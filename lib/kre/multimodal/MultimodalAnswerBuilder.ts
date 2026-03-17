@@ -9,16 +9,25 @@ import { MultimodalAnswer, AnswerFormat } from './types'
 import { TextAnswerEngine } from './TextAnswerEngine'
 import { PDFGenerator } from './PDFGenerator'
 import { ImageAnswerSystem } from './ImageAnswerSystem'
+import { KREPDFProcessor } from './KREPDFProcessor'
+import { KREImageProcessor } from './KREImageProcessor'
+import { AudioProcessor } from './AudioProcessor'
 
 export class MultimodalAnswerBuilder {
   private textEngine: TextAnswerEngine
   private pdfGenerator: PDFGenerator
   private imageSystem: ImageAnswerSystem
+  private krePdfProcessor: KREPDFProcessor
+  private kreImageProcessor: KREImageProcessor
+  private audioProcessor: AudioProcessor
 
   constructor() {
     this.textEngine = new TextAnswerEngine()
     this.pdfGenerator = new PDFGenerator()
     this.imageSystem = new ImageAnswerSystem()
+    this.krePdfProcessor = new KREPDFProcessor()
+    this.kreImageProcessor = new KREImageProcessor()
+    this.audioProcessor = new AudioProcessor()
   }
 
   /**
@@ -40,6 +49,7 @@ export class MultimodalAnswerBuilder {
     // Determine which formats to generate
     const shouldGeneratePDF = format === 'pdf' || format === 'all'
     const shouldGenerateImages = format === 'images' || format === 'all'
+    const shouldProcessAudio = format === 'audio' || format === 'all'
 
     // Always generate text answer (never fails)
     const textStartTime = Date.now()
@@ -121,6 +131,57 @@ export class MultimodalAnswerBuilder {
       }
     }
 
+    // Process audio if requested (from context citations with audio URLs)
+    let audioAnswer: MultimodalAnswer['audio'] | undefined
+    if (shouldProcessAudio) {
+      const audioStartTime = Date.now()
+      try {
+        // Look for audio URLs in context citations
+        const audioCitations = context.citations.filter(c => {
+          const url = c.url || ''
+          return url.match(/\.(mp3|wav|m4a|ogg|flac|webm)(\?|$)/i)
+        })
+
+        if (audioCitations.length > 0) {
+          // Process first audio file found
+          const audioUrl = audioCitations[0].url
+          if (audioUrl) {
+            const audioResponse = await fetch(audioUrl, { signal: AbortSignal.timeout(30000) })
+            if (audioResponse.ok) {
+              const audioBuffer = Buffer.from(await audioResponse.arrayBuffer())
+              const mimeType = audioResponse.headers.get('content-type') || 'audio/mpeg'
+              
+              const transcription = await this.audioProcessor.transcribe(audioBuffer, mimeType)
+              audioAnswer = {
+                transcription: transcription.text,
+                language: transcription.language,
+                duration: transcription.duration,
+                segments: transcription.segments,
+                confidence: transcription.confidence,
+                provider: transcription.provider,
+              }
+              generatedFormats.push('audio')
+            }
+          }
+        }
+        const audioTime = Date.now() - audioStartTime
+        console.log('[MultimodalAnswerBuilder]', JSON.stringify({
+          stage: 'audio_processing',
+          success: !!audioAnswer,
+          timeMs: audioTime,
+          timestamp: Date.now()
+        }))
+      } catch (error: any) {
+        console.warn('[MultimodalAnswerBuilder] Audio processing failed:', error.message)
+        console.log('[MultimodalAnswerBuilder]', JSON.stringify({
+          stage: 'audio_processing',
+          success: false,
+          error: error.message,
+          timestamp: Date.now()
+        }))
+      }
+    }
+
     const totalTime = Date.now() - startTime
 
     console.log('[MultimodalAnswerBuilder]', JSON.stringify({
@@ -129,6 +190,7 @@ export class MultimodalAnswerBuilder {
       formatsGenerated: generatedFormats,
       pdfGenerated,
       imageCount,
+      audioTranscribed: !!audioAnswer,
       textTimeMs: textTime,
       totalTimeMs: totalTime,
       timestamp: Date.now()
@@ -138,6 +200,7 @@ export class MultimodalAnswerBuilder {
       text: textAnswer,
       pdf: pdfAnswer,
       images,
+      audio: audioAnswer,
       confidence: groundedAnswer.confidence,
       metadata: {
         generatedAt: new Date(),
@@ -145,6 +208,7 @@ export class MultimodalAnswerBuilder {
         query,
         pdfGenerated,
         imageCount,
+        audioTranscribed: !!audioAnswer,
       },
     }
   }

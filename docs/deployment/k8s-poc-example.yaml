@@ -1,0 +1,50 @@
+# Optional Phase 1 PoC – Kubernetes deployment example (General Domain backend)
+# Use with minikube or EKS. Not required for local dev (use uvicorn directly).
+# Apply: kubectl apply -f docs/deployment/k8s-poc-example.yaml
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: general-rag-poc
+  labels:
+    app: general-rag-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: general-rag-poc
+  template:
+    metadata:
+      labels:
+        app: general-rag-poc
+    spec:
+      containers:
+        - name: poc
+          image: devmate-general-poc:latest
+          ports:
+            - containerPort: 8000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: general-rag-poc
+spec:
+  selector:
+    app: general-rag-poc
+  ports:
+    - port: 80
+      targetPort: 8000
+  type: ClusterIP

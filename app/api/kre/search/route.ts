@@ -6,18 +6,29 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { KREEngine } from '@/lib/kre/KREEngine'
-import { isKREEnabled } from '@/lib/kre/config'
+import { isKREEnabled, getKREConfig } from '@/lib/kre/config'
 import { MultimodalAnswerBuilder } from '@/lib/kre/multimodal/MultimodalAnswerBuilder'
 import { AnswerFormat } from '@/lib/kre/multimodal/types'
+import { withKreRateLimit } from '@/lib/kre/rateLimit/withKreRateLimit'
+import { captureKreException } from '@/lib/kre/logging/KreSentry'
 
-/**
- * POST /api/kre/search
- * Search using Knowledge Retrieval Engine (General domain only)
- */
-export async function POST(req: NextRequest) {
+export const runtime = 'nodejs'
+
+function hasAnyLLMConfigured(): boolean {
+  const v = (s: string | undefined) => (s && String(s).trim().length > 0)
+  return !!(
+    v(process.env.OPENAI_API_KEY) ||
+    v(process.env.GEMINI_API_KEY) ||
+    v(process.env.ANTHROPIC_API_KEY) ||
+    (process.env.VLLM_ENABLED === 'true' && v(process.env.VLLM_URL))
+  )
+}
+
+async function handlePost(req: NextRequest) {
+  let currentUser: Awaited<ReturnType<typeof getCurrentUser>> = undefined
+  let body: Record<string, unknown> = {}
   try {
-    // Check authentication
-    const currentUser = await getCurrentUser()
+    currentUser = await getCurrentUser()
     if (!currentUser) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
     }
@@ -27,9 +38,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'KRE is disabled' }, { status: 503 })
     }
 
-    // Parse request body
-    const body = await req.json()
-    const { query, projectId, domain, format = 'all' } = body
+    // Fail fast with clear JSON when no LLM is configured (avoids HTML 500 from deep errors)
+    if (!hasAnyLLMConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            'No AI models available. Configure OPENAI_API_KEY, GEMINI_API_KEY, or ANTHROPIC_API_KEY in .env.local and restart the server.',
+        },
+        { status: 503 }
+      )
+    }
+
+    body = (await req.json()) as Record<string, unknown>
+    const { query, projectId, domain, format = 'all', scope, conversationId, focusMode, thinkingEnabled } = body
 
     // Validate query
     if (!query || typeof query !== 'string' || query.trim().length === 0) {
@@ -70,6 +91,22 @@ export async function POST(req: NextRequest) {
       userId: String(user._id),
       groupIds: userGroupIds,
       projectId: projectId || undefined,
+      conversationId: conversationId || undefined,
+      focusMode: focusMode || undefined,
+      thinkingEnabled: !!thinkingEnabled,
+    })
+
+    // Diagnostic: count uploaded (PDF/image) sources in citations
+    const uploadCitationsCount =
+      response.answer?.citations?.filter((c) => c?.url?.startsWith('upload://')).length ?? 0
+    console.log('[KRE-Search] Response state:', {
+      hasAnswer: !!response.answer,
+      answerLength: response.answer?.answer?.length || 0,
+      answerPreview: response.answer?.answer?.substring(0, 100) || 'NO ANSWER',
+      citationsCount: response.answer?.citations?.length || 0,
+      uploadSourcesCount: uploadCitationsCount,
+      hasContext: !!response.context,
+      webSources: response.context?.sources?.web || 0,
     })
 
     // Build multimodal answer if grounded answer exists
@@ -95,16 +132,52 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Get API key availability status
+    const config = getKREConfig()
+    const apiKeyStatus = {
+      tavily: config.tavilyEnabled,
+      brave: config.braveEnabled,
+      hasWebSearch: config.tavilyEnabled || config.braveEnabled,
+    }
+
+    // Log API key status for debugging
+    console.log('[KRE-Search] API Key Status:', {
+      tavily: apiKeyStatus.tavily,
+      brave: apiKeyStatus.brave,
+      hasWebSearch: apiKeyStatus.hasWebSearch,
+      tavilyKeyPresent: !!process.env.TAVILY_API_KEY,
+      braveKeyPresent: !!process.env.BRAVE_API_KEY,
+    })
+
     return NextResponse.json({
       success: true,
       ...response,
-      multimodal: multimodalAnswer, // Add multimodal answer
+      multimodal: multimodalAnswer,
+      apiKeyStatus,
+      _diagnostic: { uploadSourcesCount: uploadCitationsCount },
     })
   } catch (error: any) {
-    console.error('[KRE-Search] Error:', error)
+    const message = error?.message || 'Failed to search'
+    console.error('[KRE-Search] Error:', message, error)
+    try {
+      captureKreException(error, {
+        endpoint: 'kre-search',
+        method: 'POST',
+        userId: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.userId : undefined,
+        query: (typeof body !== 'undefined' && body?.query) ? String(body.query).substring(0, 100) : undefined,
+      })
+    } catch (_) { /* ignore Sentry errors */ }
+    const isNoModel = /no ai models|OPENAI_API_KEY|GEMINI_API_KEY|ANTHROPIC_API_KEY/i.test(message)
     return NextResponse.json(
-      { error: error.message || 'Failed to search' },
-      { status: 500 }
+      { error: message },
+      { status: isNoModel ? 503 : 500 }
     )
   }
 }
+
+/**
+ * POST /api/kre/search
+ * Search using Knowledge Retrieval Engine (General domain only)
+ * Wrapped with General-domain KRE rate limiting.
+ */
+export const POST = withKreRateLimit(handlePost, { endpoint: 'kre-search' })

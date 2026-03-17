@@ -1,0 +1,222 @@
+version: '3.8'
+
+services:
+  # Nginx Reverse Proxy (HTTPS termination)
+  nginx:
+    image: nginx:alpine
+    container_name: devmate-nginx-prod
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_cache:/var/cache/nginx
+    depends_on:
+      - app
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+  # Next.js Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: devmate-app-prod
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://kre_prod:kre_prod_password@kre-prod-mongodb:27017/devmate_prod?authSource=admin
+      REDIS_URL: redis://kre-prod-redis:6379
+      ELASTICSEARCH_URL: http://kre-prod-elasticsearch:9200
+      WEAVIATE_URL: http://kre-prod-weaviate:8080
+      # API Keys (set via environment or secrets)
+      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      SENTRY_DSN: ${SENTRY_DSN}
+      # KRE Configuration
+      KRE_ENABLED: "true"
+      KRE_DOMAIN: "general"
+      KRE_RATE_LIMIT_WINDOW_MS: "60000"
+      KRE_RATE_LIMIT_MAX_REQUESTS: "1000"
+    expose:
+      - "5000"
+    depends_on:
+      kre-prod-redis:
+        condition: service_healthy
+      kre-prod-mongodb:
+        condition: service_healthy
+      kre-prod-elasticsearch:
+        condition: service_healthy
+      kre-prod-weaviate:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/kre/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  # Redis Cache
+  kre-prod-redis:
+    image: redis:7.2-alpine
+    container_name: kre-prod-redis
+    command: redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru
+    volumes:
+      - kre-prod-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.25'
+          memory: 512M
+
+  # MongoDB Database
+  kre-prod-mongodb:
+    image: mongo:7.0
+    container_name: kre-prod-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: kre_prod
+      MONGO_INITDB_ROOT_PASSWORD: kre_prod_password
+    volumes:
+      - kre-prod-mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  # Elasticsearch (BM25 Search)
+  kre-prod-elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: kre-prod-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - kre-prod-elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 8G
+        reservations:
+          cpus: '1.0'
+          memory: 2G
+
+  # Weaviate (Vector Search)
+  kre-prod-weaviate:
+    image: semitechnologies/weaviate:1.25.0
+    container_name: kre-prod-weaviate
+    environment:
+      - AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=true
+      - QUERY_DEFAULTS_LIMIT=25
+      - PERSISTENCE_DATA_PATH=/var/lib/weaviate
+      - DEFAULT_VECTORIZER_MODULE=none
+      - ENABLE_MODULES=text2vec-transformers
+      - TRANSFORMERS_INFERENCE_API=http://t2v-transformers:8080
+      - CLUSTER_HOSTNAME=node1
+    volumes:
+      - kre-prod-weaviate-data:/var/lib/weaviate
+    ports:
+      - "8080:8080"
+      - "50051:50051"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/v1/.well-known/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  # Text2Vec Transformers (for Weaviate)
+  t2v-transformers:
+    image: semitechnologies/transformers-inference:sentence-transformers-multi-qa-MiniLM-L6-cos-v1
+    container_name: kre-prod-t2v-transformers
+    environment:
+      - ENABLE_CUDA=0
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.25'
+          memory: 512M
+
+volumes:
+  kre-prod-redis-data:
+    driver: local
+  kre-prod-mongodb-data:
+    driver: local
+  kre-prod-elasticsearch-data:
+    driver: local
+  kre-prod-weaviate-data:
+    driver: local
+  nginx_cache:
+    driver: local
+
+networks:
+  default:
+    name: devmate-prod-network
+

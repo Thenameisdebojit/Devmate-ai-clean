@@ -136,12 +136,12 @@ Remember to output ONLY valid JSON in the specified format.`
             sendStep({
               step: 3,
               total: 5,
-              message: 'Generating application code with GPT-5.1...',
+              message: 'Generating application code with GPT-5.2...',
               status: 'in_progress'
             })
 
             let accumulatedText = ''
-            for await (const text of streamAIModel('openai:gpt-5.1', {
+            for await (const text of streamAIModel('openai:gpt-5.2', {
               prompt: enhancedPrompt,
               systemInstruction: SYSTEM_INSTRUCTION,
               temperature: 0.2, // Balanced temperature for optimized but complete code
@@ -238,7 +238,7 @@ Remember to output ONLY valid JSON in the specified format.`
         },
       })
     } else {
-      const response = await callAIModel('openai:gpt-5.1', {
+      const response = await callAIModel('openai:gpt-5.2', {
         prompt: enhancedPrompt,
         systemInstruction: SYSTEM_INSTRUCTION,
         temperature: 0.2, // Balanced temperature for optimized but complete code

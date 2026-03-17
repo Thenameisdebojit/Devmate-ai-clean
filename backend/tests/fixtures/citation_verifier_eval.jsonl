@@ -1,0 +1,10 @@
+{"response_text": "Python is very popular[1].", "sources": [{"id": 1, "snippet": "Python is a very popular programming language."}], "claim_labels": ["verified"]}
+{"response_text": "Python was invented in 1995[1].", "sources": [{"id": 1, "snippet": "Python is a very popular programming language."}], "claim_labels": ["unverified"]}
+{"response_text": "Python is very popular[1]. It was invented in 1980[1].", "sources": [{"id": 1, "snippet": "Python is a very popular language. It was created by Guido van Rossum and first released in 1991."}], "claim_labels": ["verified", "unverified"]}
+{"response_text": "Python is popular[1]. Ruby is also popular[2].", "sources": [{"id": 1, "snippet": "Python is popular."}], "claim_labels": ["verified", "no_citation"]}
+{"response_text": "Python is used for data science[1][2].", "sources": [{"id": 1, "snippet": "Python is used in data science."}, {"id": 2, "snippet": "Data science often uses Python."}], "claim_labels": ["verified"]}
+{"response_text": "Python is popular[1]. JavaScript runs in browsers[2].", "sources": [{"id": 1, "snippet": "Python is a popular language."}, {"id": 2, "snippet": "JavaScript runs in web browsers."}], "claim_labels": ["verified", "verified"]}
+{"response_text": "The language was designed for readability[1].", "sources": [{"id": 1, "snippet": "Python is a very popular programming language."}], "claim_labels": ["unverified"]}
+{"response_text": "Python is a programming language[1].", "sources": [{"id": 1, "snippet": "Python is a very popular programming language used worldwide."}], "claim_labels": ["verified"]}
+{"response_text": "Guido van Rossum created Python[1]. It first appeared in 1991[1].", "sources": [{"id": 1, "snippet": "Python was created by Guido van Rossum and first released in 1991."}], "claim_labels": ["verified", "verified"]}
+{"response_text": "Python has no types[1].", "sources": [{"id": 1, "snippet": "Python has dynamic typing and strong type checking."}], "claim_labels": ["unverified"]}

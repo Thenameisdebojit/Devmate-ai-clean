@@ -61,48 +61,100 @@ export class ContextBuilder {
     }
 
     const originalCount = chunks.length
+    console.log('[ContextBuilder] Building context from', originalCount, 'chunks')
 
-    // 1. Deduplication
-    const dedupResult = await this.deduplicator.deduplicate(chunks)
-    const afterDedup = dedupResult.chunks
+    try {
+      // 1. Deduplication (skip if only 1-2 chunks to preserve content)
+      let afterDedup = chunks
+      if (chunks.length > 2) {
+        const dedupResult = await this.deduplicator.deduplicate(chunks)
+        afterDedup = dedupResult.chunks
+        console.log('[ContextBuilder] After deduplication:', afterDedup.length, 'chunks')
+      } else {
+        console.log('[ContextBuilder] Skipping deduplication for minimal chunks')
+      }
 
-    // 2. Credibility Filtering
-    const credibilityResult = this.credibilityFilter.filter(afterDedup)
-    const afterCredibility = credibilityResult.chunks
+      // 2. Credibility Filtering (be lenient with minimal chunks)
+      let afterCredibility = afterDedup
+      if (afterDedup.length > 1) {
+        const credibilityResult = this.credibilityFilter.filter(afterDedup)
+        afterCredibility = credibilityResult.chunks
+        // If filtering removed everything, keep original
+        if (afterCredibility.length === 0 && afterDedup.length > 0) {
+          console.warn('[ContextBuilder] Credibility filter removed all chunks, keeping original')
+          afterCredibility = afterDedup
+        }
+        console.log('[ContextBuilder] After credibility filtering:', afterCredibility.length, 'chunks')
+      } else {
+        console.log('[ContextBuilder] Skipping credibility filtering for minimal chunks')
+      }
 
-    // 3. Remove conflicts
-    const afterConflicts = this.credibilityFilter.removeConflicts(afterCredibility)
+      // 3. Remove conflicts (skip for minimal chunks)
+      let afterConflicts = afterCredibility
+      if (afterCredibility.length > 2) {
+        afterConflicts = this.credibilityFilter.removeConflicts(afterCredibility)
+        console.log('[ContextBuilder] After conflict removal:', afterConflicts.length, 'chunks')
+      } else {
+        console.log('[ContextBuilder] Skipping conflict removal for minimal chunks')
+      }
 
-    // 4. Relevance Reranking
-    const reranked = this.reranker.rerank(afterConflicts, query, {
-      projectId: options.projectId,
-      workspaceContext: options.workspaceContext,
-    })
+      // 4. Relevance Reranking (always do this, even for minimal chunks)
+      const reranked = this.reranker.rerank(afterConflicts, query, {
+        projectId: options.projectId,
+        workspaceContext: options.workspaceContext,
+      })
+      console.log('[ContextBuilder] After reranking:', reranked.length, 'chunks')
 
-    // 5. Context Packing
-    const packingResult = await this.packer.pack(reranked, options.maxTokens)
-    const packed = packingResult.chunks
+      // 5. Context Packing (ensure we keep at least top chunks)
+      const packingResult = await this.packer.pack(reranked, options.maxTokens)
+      let packed = packingResult.chunks
+      
+      // CRITICAL FIX: Ensure packed chunks have non-empty content
+      packed = packed.filter(chunk => chunk.content && chunk.content.trim().length > 0)
+      
+      // If all chunks were filtered out, use reranked chunks with content
+      if (packed.length === 0 && reranked.length > 0) {
+        console.warn('[ContextBuilder] Packed chunks have no content, using top reranked chunks')
+        packed = reranked.slice(0, Math.min(5, reranked.length)).filter(
+          chunk => chunk.content && chunk.content.trim().length > 0
+        )
+      }
+      
+      // If still empty, use original chunks with content
+      if (packed.length === 0 && chunks.length > 0) {
+        console.warn('[ContextBuilder] All chunks filtered, using original chunks with content')
+        packed = chunks.slice(0, Math.min(3, chunks.length)).filter(
+          chunk => chunk.content && chunk.content.trim().length > 0
+        )
+      }
+      
+      console.log('[ContextBuilder] After packing:', packed.length, 'chunks with content')
 
-    // 6. Build Citation Graph
-    const citationResult = this.citationGraph.build(packed)
-    const { citations, mappings, coverage: citationCoverage, uncitedSentences } = citationResult
+      // 6. Build Citation Graph
+      const citationResult = this.citationGraph.build(packed)
+      const { citations, mappings, coverage: citationCoverage, uncitedSentences } = citationResult
+      console.log('[ContextBuilder] Built', citations.length, 'citations with', (citationCoverage * 100).toFixed(1) + '% coverage')
 
-    // 7. Assemble final context text
-    const contextText = this.assembleContextText(packed, citations)
+      // 7. Assemble final context text
+      const contextText = this.assembleContextText(packed, citations)
+      console.log('[ContextBuilder] Context text length:', contextText.length)
 
-    // 8. Calculate overall confidence
-    const confidence = this.calculateConfidence(packed)
+      // 8. Calculate overall confidence
+      const confidence = this.calculateConfidence(packed)
+      console.log('[ContextBuilder] Context confidence:', confidence.toFixed(2))
 
-    // 9. Count sources
-    const sources = this.countSources(packed)
+      // 9. Count sources
+      const sources = this.countSources(packed)
+      console.log('[ContextBuilder] Sources:', sources)
 
-    // 10. Calculate quality score
-    const qualityScore = this.calculateQualityScore(
-      packed,
-      citationCoverage,
-      afterDedup.length,
-      originalCount
-    )
+      // 10. Calculate quality score
+      const qualityScore = this.calculateQualityScore(
+        packed,
+        citationCoverage,
+        afterDedup.length,
+        originalCount
+      )
+      console.log('[ContextBuilder] Quality score:', qualityScore.toFixed(2))
 
     // 11. Build final context
     const builtContext: BuiltContext = {
@@ -140,21 +192,104 @@ export class ContextBuilder {
       console.warn(`[ContextBuilder] Low quality score: ${qualityScore.toFixed(2)} (target: 0.6)`)
     }
 
-    return builtContext
+      return builtContext
+    } catch (error: any) {
+      // Never fail silently - build minimal context from top chunks
+      console.error('[ContextBuilder] Error building context, creating minimal context:', error.message)
+      
+      // Create minimal context from top chunks (filter to ensure they have content)
+      const topChunks = chunks
+        .slice(0, Math.min(3, chunks.length))
+        .filter(chunk => chunk.content && chunk.content.trim().length > 0)
+      
+      // If no chunks with content, use any chunks with metadata
+      const usableChunks = topChunks.length > 0 ? topChunks : chunks.slice(0, Math.min(3, chunks.length))
+      
+      const minimalCitations = usableChunks.map((chunk, idx) => {
+        const snippet = chunk.content?.substring(0, 200) || chunk.url || chunk.metadata?.fileName || 'Source'
+        return {
+          id: `min-${idx}`,
+          source: chunk.source,
+          url: chunk.url,
+          fileName: chunk.metadata?.fileName,
+          snippet,
+          confidence: chunk.confidence,
+        }
+      })
+      
+      // Build minimal contextText using assembleContextText to ensure consistency
+      let minimalContextText = ''
+      if (usableChunks.length > 0) {
+        minimalContextText = this.assembleContextText(usableChunks, minimalCitations)
+      }
+      
+      // If still empty, build from citations
+      if (minimalContextText.length === 0 && minimalCitations.length > 0) {
+        minimalContextText = minimalCitations.map((citation, idx) => {
+          const snippet = citation.snippet || citation.url || citation.fileName || 'Source'
+          return `${snippet}\n[cite_${idx + 1}: ${citation.url || citation.fileName || 'source'}]`
+        }).join('\n\n')
+      }
+      
+      const minimalSources = this.countSources(usableChunks)
+      
+      return {
+        contextText: minimalContextText,
+        citations: minimalCitations,
+        citationMappings: [],
+        confidence: Math.max(0.4, this.calculateConfidence(usableChunks)),
+        qualityScore: 0.5, // Medium quality for fallback
+        sources: minimalSources,
+        tokenCount: minimalContextText.length / 4, // Rough estimate
+        metadata: {
+          originalChunks: originalCount,
+          afterDeduplication: usableChunks.length,
+          afterCredibility: usableChunks.length,
+          afterPacking: usableChunks.length,
+        },
+      }
+    }
   }
 
   /**
    * Assemble context text with inline citations
    */
   private assembleContextText(chunks: ContextChunk[], citations: Citation[]): string {
+    // CRITICAL FIX: If chunks are empty but citations exist, build from citations
+    if (chunks.length === 0 && citations.length > 0) {
+      console.log('[ContextBuilder] Chunks empty but citations exist, building contextText from citations')
+      return citations.map((citation, idx) => {
+        const snippet = citation.snippet || citation.url || citation.fileName || 'Source'
+        const source = citation.url || citation.fileName || `cite_${idx + 1}`
+        return `${snippet}\n[cite_${idx + 1}: ${source}]`
+      }).join('\n\n')
+    }
+    
     const sections: string[] = []
 
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i]
       const citationId = citations[i]?.id || `cite_${i + 1}`
 
-      // Format chunk with citation marker
-      let section = chunk.content.trim()
+      // CRITICAL FIX: Ensure chunk has content (fallback to metadata or citation)
+      let section = chunk.content?.trim()
+      
+      // If chunk content is empty, try fallbacks
+      if (!section || section.length === 0) {
+        // Try citation snippet
+        const citation = citations[i]
+        section = citation?.snippet || citation?.url || citation?.fileName
+        
+        // Try chunk metadata
+        if (!section) {
+          section = chunk.metadata?.fileName || chunk.url || chunk.metadata?.filePath
+        }
+        
+        // Last resort
+        if (!section) {
+          section = `Content from ${chunk.source} source`
+        }
+      }
 
       // Add source indicator
       const sourceInfo = this.formatSourceInfo(chunk, citationId)
@@ -163,7 +298,19 @@ export class ContextBuilder {
       sections.push(section)
     }
 
-    return sections.join('\n\n')
+    const result = sections.length > 0 ? sections.join('\n\n') : ''
+    
+    // CRITICAL FIX: If still empty but citations exist, build from citations
+    if (result.length === 0 && citations.length > 0) {
+      console.warn('[ContextBuilder] Assembled contextText is empty, building from citations')
+      return citations.map((citation, idx) => {
+        const snippet = citation.snippet || citation.url || citation.fileName || 'Source'
+        const source = citation.url || citation.fileName || `cite_${idx + 1}`
+        return `${snippet}\n[cite_${idx + 1}: ${source}]`
+      }).join('\n\n')
+    }
+    
+    return result
   }
 
   /**

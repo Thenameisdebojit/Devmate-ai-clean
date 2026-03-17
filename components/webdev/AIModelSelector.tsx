@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiChevronDown, FiCpu, FiZap, FiStar } from 'react-icons/fi'
 
-export type AIModelOption = 'auto' | 'openai:gpt-5' | 'google:gemini-2.5-pro' | 'google:gemini-2.5-flash' | 'xai:grok-4' | 'xai:grok-2-1212'
+export type AIModelOption = 'auto' | 'openai:gpt-5' | 'google:gemini-2.5-pro' | 'google:gemini-2.5-flash' | 'xai:grok-4.1' | 'xai:grok-2-1212'
 
 interface AIModelSelectorProps {
   selectedModel: AIModelOption
@@ -41,8 +41,8 @@ const models = [
     color: 'from-yellow-500 to-orange-500'
   },
   { 
-    value: 'xai:grok-4', 
-    label: 'Grok 4', 
+    value: 'xai:grok-4.1', 
+    label: 'Grok 4.1', 
     description: 'Latest xAI model with strong reasoning',
     icon: FiStar,
     color: 'from-red-500 to-pink-500'

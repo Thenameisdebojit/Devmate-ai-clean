@@ -24,6 +24,27 @@ const SettingsSchema = new mongoose.Schema({
       default: 'medium'
     },
     highContrast: { type: Boolean, default: false }
+  },
+  kre: {
+    defaultFocusMode: {
+      type: String,
+      enum: ['academic', 'technical', 'general', 'concise'],
+      default: 'general'
+    },
+    defaultModel: {
+      type: String,
+      enum: ['auto', 'gpt-4o', 'gpt-4o-mini', 'gemini-2.0-flash-exp', 'llama-3.3-70b'],
+      default: 'auto'
+    },
+    citationStyle: {
+      type: String,
+      enum: ['numeric', 'author-date', 'inline'],
+      default: 'numeric'
+    },
+    enableStreaming: { type: Boolean, default: true },
+    enableRelatedQuestions: { type: Boolean, default: true },
+    enableMultiHop: { type: Boolean, default: true },
+    maxResults: { type: Number, default: 10, min: 5, max: 50 }
   }
 }, {
   timestamps: true

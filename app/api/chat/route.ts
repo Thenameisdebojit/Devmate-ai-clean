@@ -51,7 +51,7 @@ function detectIntent(prompt: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { prompt, action, code, instructions, error, domain, chatHistory, files, selectedAgent, projectId } = await req.json()
+    const { prompt, action, code, instructions, error, domain, chatHistory, files, selectedAgent, projectId, thinkingEnabled } = await req.json()
 
     if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
       return NextResponse.json(
@@ -322,7 +322,7 @@ Fixed code with brief explanation of changes.`
     if (USE_ORCHESTRATOR && process.env.GEMINI_API_KEY) {
       // Use vision model if RAG detected an image query in General domain
       const modelOverride = useVisionModel ? 'google:gemini-2.0-flash-exp' : undefined
-      const selectedModel = modelOverride || chooseModel(userMessage, action, domain, selectedAgent)
+      const selectedModel = modelOverride || chooseModel(userMessage, action, domain, selectedAgent, thinkingEnabled)
       
       console.log(`[AI Orchestrator] User preference: ${selectedAgent || 'auto'} → Using model: ${selectedModel}`)
       // #region agent log
@@ -370,6 +370,7 @@ Fixed code with brief explanation of changes.`
                       maxTokens: 4096,
                       action,
                       domain,
+                      reasoningMode: !!thinkingEnabled,
                     }, selectedAgent)
                   }
                 } catch (error) {
@@ -382,6 +383,7 @@ Fixed code with brief explanation of changes.`
                     maxTokens: 4096,
                     action,
                     domain,
+                    reasoningMode: !!thinkingEnabled,
                   }, selectedAgent)
                 }
               } else {
@@ -393,6 +395,7 @@ Fixed code with brief explanation of changes.`
                   maxTokens: 4096,
                   action,
                   domain,
+                  reasoningMode: !!thinkingEnabled,
                 }, selectedAgent)
               }
               

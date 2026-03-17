@@ -39,6 +39,37 @@
   .hover\:scrollbar-thumb-gray-500:hover::-webkit-scrollbar-thumb {
     background: rgb(107 114 128);
   }
+
+  /* Focus glow animation */
+  @keyframes focus-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 3px rgba(33, 128, 141, 0.15);
+    }
+    50% {
+      box-shadow: 0 0 0 6px rgba(33, 128, 141, 0.1);
+    }
+  }
+
+  /* Send button success animation */
+  @keyframes send-success {
+    0% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.1);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  .animate-focus-glow {
+    animation: focus-glow 2s ease-in-out infinite;
+  }
+
+  .animate-send-success {
+    animation: send-success 0.3s ease-out;
+  }
 }
 
 /* Import fonts */
@@ -240,28 +271,36 @@ body:not(.dark) ::-webkit-scrollbar-track {
 }
 
 body.dark ::-webkit-scrollbar-thumb {
-  background-color: rgba(79, 70, 229, 0.5);
+  background-color: #6b7280;
   border-radius: 9999px;
 }
 
 body:not(.dark) ::-webkit-scrollbar-thumb {
-  background-color: rgba(99, 102, 241, 0.5);
+  background-color: #9ca3af;
   border-radius: 9999px;
 }
 
 body.dark ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(99, 102, 241, 0.7);
+  background-color: #9ca3af;
 }
 
 body:not(.dark) ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(99, 102, 241, 0.7);
+  background-color: #6b7280;
 }
 
-/* Textarea focus */
-textarea:focus {
-  outline: none;
-  ring-color: rgb(59 130 246);
-  @apply ring-2;
+/* Textarea and input focus - remove all inner boundaries, let outer containers handle focus visuals */
+textarea:focus,
+input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  ring: 0 !important;
+}
+
+textarea:focus-visible,
+input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  ring: 0 !important;
 }
 
 /* Button hover effects */

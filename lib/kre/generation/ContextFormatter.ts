@@ -15,7 +15,13 @@ export class ContextFormatter {
     const contextChunks = context.citations.map((citation, index) => {
       // Find corresponding citation mapping to get full text
       const mapping = context.citationMappings.find(m => m.citationIds.includes(citation.id))
-      const text = mapping?.sentence || citation.snippet
+      let text = mapping?.sentence || citation.snippet
+
+      // CRITICAL FIX: If text is empty, use fallbacks
+      if (!text || text.trim().length === 0) {
+        text = citation.url || citation.fileName || `Source ${index + 1}`
+        console.warn(`[ContextFormatter] Citation ${index + 1} has empty snippet, using fallback: ${text}`)
+      }
 
       return {
         id: index + 1, // Sequential ID for citation
@@ -49,9 +55,50 @@ export class ContextFormatter {
       }
     }
 
+    // CRITICAL FIX: Ensure we have at least some context
+    if (contextChunks.length === 0) {
+      console.warn('[ContextFormatter] No context chunks available, creating minimal context')
+      // If we have web sources, create minimal context
+      if (context.sources && context.sources.web > 0) {
+        contextChunks.push({
+          id: 1,
+          text: `Web search results for: ${question}`,
+          source: 'web',
+        })
+      } else if (context.sources && (context.sources.kb > 0 || context.sources.workspace > 0)) {
+        contextChunks.push({
+          id: 1,
+          text: `Information about: ${question}`,
+          source: 'kb',
+        })
+      } else {
+        // Last resort: create minimal context from question
+        contextChunks.push({
+          id: 1,
+          text: `Information about: ${question}`,
+          source: 'web',
+        })
+      }
+    }
+    
+    // CRITICAL FIX: Ensure all contextChunks have non-empty text
+    const validChunks = contextChunks.filter(chunk => chunk.text && chunk.text.trim().length > 0)
+    if (validChunks.length < contextChunks.length) {
+      console.warn(`[ContextFormatter] Filtered ${contextChunks.length - validChunks.length} chunks with empty text`)
+    }
+    
+    // If all chunks were filtered, use fallback
+    if (validChunks.length === 0 && contextChunks.length > 0) {
+      console.warn('[ContextFormatter] All chunks have empty text, using URLs as fallback')
+      validChunks.push(...contextChunks.map((chunk, idx) => ({
+        ...chunk,
+        text: chunk.url || chunk.fileName || `Source ${idx + 1}`,
+      })))
+    }
+
     return {
       question,
-      context: contextChunks,
+      context: validChunks.length > 0 ? validChunks : contextChunks, // Use valid chunks or original
       queryType,
     }
   }

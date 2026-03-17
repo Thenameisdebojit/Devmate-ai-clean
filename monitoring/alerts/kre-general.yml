@@ -1,0 +1,41 @@
+# Prometheus alerting rules for KRE General Domain (Sprint 2).
+# Use with Prometheus rule_files or Alertmanager. Example in prometheus.yml:
+#   rule_files:
+#     - "monitoring/alerts/kre-general.yml"
+
+groups:
+  - name: kre-general
+    interval: 1m
+    rules:
+      # Hallucination rate above target (Phase 2 target <20%)
+      - alert: RAGHallucinationRateHigh
+        expr: rag_hallucination_rate_rolling{domain="general"} > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          component: rag_gateway
+        annotations:
+          summary: "RAG hallucination rate above 20%"
+          description: "Rolling hallucination rate is {{ $value | humanizePercentage }}. Target is <20%."
+
+      # Verification coverage below target (>85%)
+      - alert: RAGVerificationCoverageLow
+        expr: rag_verification_coverage{domain="general"} < 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: rag_gateway
+        annotations:
+          summary: "RAG verification coverage below 85%"
+          description: "Verification coverage is {{ $value | humanizePercentage }}. Target is >85%."
+
+      # KRE search error rate (if you expose a counter for errors)
+      - alert: KRESearchErrorsHigh
+        expr: increase(kre_search_errors_total{domain="general"}[15m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+          component: kre
+        annotations:
+          summary: "KRE search errors elevated"
+          description: "More than 10 KRE search errors in the last 15 minutes."

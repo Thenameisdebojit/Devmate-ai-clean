@@ -1,0 +1,32 @@
+# Prometheus scrape config for General Domain KRE and RAG (Sprint 2).
+# Usage: prometheus --config.file=monitoring/prometheus.yml
+# Adjust targets and ports for your deployment.
+# Optional: load alert rules (path relative to prometheus working dir):
+#   rule_files:
+#     - "monitoring/alerts/kre-general.yml"
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  # Next.js KRE metrics (enable ENABLE_PROMETHEUS_SCRAPE=1 on the app)
+  - job_name: 'kre-nextjs'
+    metrics_path: /api/kre/metrics/scrape
+    static_configs:
+      - targets: ['localhost:5000']
+    # If app is behind a different host/port in your env, override:
+    # - targets: ['nextjs:5000']
+
+  # Python RAG gateway metrics (GET /metrics)
+  - job_name: 'rag-gateway'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['localhost:8000']
+    # Example when running in Docker/K8s:
+    # - targets: ['rag-gateway:8000']
+
+  # Optional: Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

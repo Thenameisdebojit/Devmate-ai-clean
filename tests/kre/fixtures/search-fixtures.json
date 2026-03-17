@@ -1,0 +1,69 @@
+{
+  "queries": [
+    {
+      "id": "q1",
+      "query": "What is quantum computing?",
+      "expectedDocs": [
+        "https://example.com/quantum-computing-intro",
+        "https://example.com/quantum-mechanics-basics"
+      ],
+      "keywords": ["quantum", "computing", "qubit"]
+    },
+    {
+      "id": "q2",
+      "query": "How does machine learning work?",
+      "expectedDocs": [
+        "https://example.com/ml-introduction",
+        "https://example.com/neural-networks"
+      ],
+      "keywords": ["machine learning", "neural", "algorithm"]
+    },
+    {
+      "id": "q3",
+      "query": "Explain blockchain technology",
+      "expectedDocs": [
+        "https://example.com/blockchain-guide",
+        "https://example.com/cryptocurrency-basics"
+      ],
+      "keywords": ["blockchain", "distributed", "ledger"]
+    }
+  ],
+  "documents": [
+    {
+      "url": "https://example.com/quantum-computing-intro",
+      "title": "Introduction to Quantum Computing",
+      "content": "Quantum computing is a revolutionary computing paradigm that leverages quantum mechanical phenomena such as superposition and entanglement to perform computations. Unlike classical computers that use bits, quantum computers use quantum bits or qubits.",
+      "domain": "general"
+    },
+    {
+      "url": "https://example.com/quantum-mechanics-basics",
+      "title": "Quantum Mechanics Basics",
+      "content": "Quantum mechanics is the fundamental theory that describes the physical properties of nature at the scale of atoms and subatomic particles. It forms the basis for quantum computing.",
+      "domain": "general"
+    },
+    {
+      "url": "https://example.com/ml-introduction",
+      "title": "Machine Learning Introduction",
+      "content": "Machine learning is a subset of artificial intelligence that enables systems to learn and improve from experience without being explicitly programmed. It uses algorithms to analyze data and make predictions.",
+      "domain": "general"
+    },
+    {
+      "url": "https://example.com/neural-networks",
+      "title": "Neural Networks Explained",
+      "content": "Neural networks are computing systems inspired by biological neural networks. They consist of interconnected nodes (neurons) that process information through weighted connections.",
+      "domain": "general"
+    },
+    {
+      "url": "https://example.com/blockchain-guide",
+      "title": "Blockchain Technology Guide",
+      "content": "Blockchain is a distributed ledger technology that maintains a continuously growing list of records, called blocks, which are linked and secured using cryptography.",
+      "domain": "general"
+    },
+    {
+      "url": "https://example.com/cryptocurrency-basics",
+      "title": "Cryptocurrency Basics",
+      "content": "Cryptocurrency is a digital or virtual currency that uses cryptography for security. Bitcoin, the first cryptocurrency, was created in 2009 and uses blockchain technology.",
+      "domain": "general"
+    }
+  ]
+}

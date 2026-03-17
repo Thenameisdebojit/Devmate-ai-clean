@@ -3,7 +3,7 @@ import { connectDB } from '@/lib/mongodb'
 import Chat from '@/models/Chat'
 import { getCurrentUser } from '@/lib/auth'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const currentUser = await getCurrentUser()
     
@@ -14,12 +14,28 @@ export async function GET() {
       )
     }
 
+    const searchParams = req.nextUrl.searchParams
+    const includeArchived = searchParams.get('includeArchived') === 'true'
+    const projectId = searchParams.get('projectId')
+
     await connectDB()
 
-    const chats = await Chat.find({ userId: currentUser.userId })
-      .sort({ updatedAt: -1 })
+    const query: any = { userId: currentUser.userId }
+    
+    // Filter out archived chats by default
+    if (!includeArchived) {
+      query.archived = { $ne: true }
+    }
+    
+    // Filter by project if specified
+    if (projectId) {
+      query.projectId = projectId === 'unassigned' ? null : projectId
+    }
+
+    const chats = await Chat.find(query)
+      .sort({ pinned: -1, updatedAt: -1 }) // Pinned chats first, then by updatedAt
       .limit(50)
-      .select('title domain createdAt updatedAt')
+      .select('title domain projectId pinned archived createdAt updatedAt')
 
     return NextResponse.json({ chats })
   } catch (error: any) {
@@ -42,7 +58,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { title, messages, domain } = await req.json()
+    const { title, messages, domain, projectId } = await req.json()
 
     if (!title || !messages) {
       return NextResponse.json(
@@ -58,6 +74,7 @@ export async function POST(req: NextRequest) {
       title,
       messages,
       domain: domain || 'general',
+      ...(projectId && { projectId }),
     })
 
     return NextResponse.json({ chat }, { status: 201 })

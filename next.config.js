@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   
   // Optimize chunk loading and reduce timeout issues
   webpack: (config, { isServer }) => {
@@ -44,6 +45,9 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['@/app/components'],
   },
+  
+  // Standalone output for Docker
+  output: 'standalone',
   
   async headers() {
     const headers = [

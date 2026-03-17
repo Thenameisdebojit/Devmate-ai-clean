@@ -20,6 +20,7 @@ export class PromptContractBuilder {
   build(input: GenerationInput, options: {
     temperature?: number
     maxTokens?: number
+    conversationHistory?: string
   } = {}): PromptContract {
     // Select system prompt based on query type
     let systemPrompt = SYSTEM_PROMPT
@@ -29,8 +30,11 @@ export class PromptContractBuilder {
       systemPrompt = EXPLANATION_QUERY_PROMPT
     }
 
-    // Build user prompt with context
-    const userPrompt = buildUserPrompt(input)
+    // Build user prompt with context and conversation history
+    const userPrompt = buildUserPrompt({
+      ...input,
+      conversationHistory: options.conversationHistory,
+    })
 
     // Validate context is not empty
     if (input.context.length === 0) {
@@ -86,7 +90,10 @@ Example:
 • Virtual DOM for performance [2]
 • One-way data binding [1]"`
 
-    const userPrompt = buildUserPrompt(input)
+    const userPrompt = buildUserPrompt({
+      ...input,
+      conversationHistory: options.conversationHistory,
+    })
 
     return {
       systemPrompt: strictSystemPrompt,

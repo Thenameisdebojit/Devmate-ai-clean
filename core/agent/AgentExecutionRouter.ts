@@ -170,7 +170,7 @@ export class AgentExecutionRouter {
       console.log(
         '[AgentExecutionRouter] Stage authority check:',
         {
-          projectId,
+        projectId,
           stage: pee.getStage(),
           stageSource: 'disk-persisted',
           capabilities: pee.getCapabilities(),
@@ -206,7 +206,7 @@ export class AgentExecutionRouter {
       }
 
       if (authorization.status === 'defer') {
-        onEvent?.({
+      onEvent?.({
           type: 'ASSISTANT_MESSAGE',
           payload: {
             content: `This action should wait: ${authorization.reason}. The project needs to be in a different stage first.`,
@@ -257,7 +257,7 @@ export class AgentExecutionRouter {
             })
           }
         }
-      } catch (error: any) {
+    } catch (error: any) {
         // Goal validation failure doesn't block execution
         console.warn('[AgentExecutionRouter] Goal validation failed:', error)
       }
@@ -459,8 +459,8 @@ export class AgentExecutionRouter {
       }
 
       // Workspace has files - proceed with AI generation
-      onEvent?.({
-        type: 'GENERATION_PROGRESS',
+    onEvent?.({
+      type: 'GENERATION_PROGRESS',
         payload: { step: 1, total: 5, message: `Generating ${resolvedPlatform} project with AI...` },
       })
 
@@ -840,7 +840,7 @@ export class AgentExecutionRouter {
     // PHASE 6: Get confidence and gate dangerous actions
     const confidenceEngine = getAgentConfidenceEngine(projectId)
     const confidenceReport = confidenceEngine.getCurrentReport()
-
+    
     // PHASE 6: Block high-risk actions when confidence is LOW
     if (confidenceReport.riskLevel === 'HIGH' && confidenceReport.confidenceLevel === 'LOW') {
       onEvent?.({
@@ -931,8 +931,8 @@ export class AgentExecutionRouter {
           path: change.path,
           content: change.fullContent || '',
           modifiedByAI: true,
-        },
-      } as any)
+      },
+    } as any)
     }
 
     // PHASE 3: Verify side effects

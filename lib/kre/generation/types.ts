@@ -21,6 +21,10 @@ export interface GroundedAnswer {
     retryCount?: number
     fallbackUsed?: boolean
     fallbackReason?: string
+    // Phase 3: Trust metrics from backend
+    hallucinationScore?: number // 0-1, lower is better
+    consensusScore?: number // 0-1, fraction of sources agreeing
+    confidenceLevel?: 'low' | 'medium' | 'high' // From hallucination scoring service
   }
 }
 
@@ -45,7 +49,7 @@ export interface ValidationResult {
 
 export interface ModelConfig {
   name: string
-  provider: 'openai' | 'google' | 'anthropic'
+  provider: 'openai' | 'google' | 'anthropic' | 'vllm'
   model: string
   temperature: number
   maxTokens: number

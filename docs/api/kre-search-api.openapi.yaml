@@ -1,0 +1,423 @@
+openapi: 3.0.3
+info:
+  title: KRE Search API
+  description: Knowledge Retrieval Engine API for General domain only
+  version: 1.0.0
+  contact:
+    name: Devmate AI
+    url: https://devmate.ai
+
+servers:
+  - url: /api/kre
+    description: KRE API base path
+
+tags:
+  - name: search
+    description: Search operations
+  - name: health
+    description: Health check
+  - name: crawl
+    description: Web crawler operations (admin only)
+
+paths:
+  /search:
+    post:
+      tags:
+        - search
+      summary: Search using KRE
+      description: Search using the Knowledge Retrieval Engine (General domain only)
+      operationId: search
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - query
+              properties:
+                query:
+                  type: string
+                  description: Search query
+                  example: "What is quantum computing?"
+                projectId:
+                  type: string
+                  description: Optional project ID for context
+                domain:
+                  type: string
+                  enum: [general]
+                  default: general
+                  description: Must be "general" (domain isolation)
+                format:
+                  type: string
+                  enum: [text, pdf, images, all]
+                  default: all
+                  description: Response format
+      responses:
+        '200':
+          description: Successful search
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /search/stream:
+    post:
+      tags:
+        - search
+      summary: Stream search results
+      description: Stream search results using Server-Sent Events
+      operationId: searchStream
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - query
+              properties:
+                query:
+                  type: string
+                projectId:
+                  type: string
+                domain:
+                  type: string
+                  enum: [general]
+                  default: general
+                format:
+                  type: string
+                  enum: [text, pdf, images, all]
+                  default: all
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /health:
+    get:
+      tags:
+        - health
+      summary: Health check
+      description: Check health status of KRE services
+      operationId: health
+      responses:
+        '200':
+          description: Health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          description: Service unhealthy
+
+  /crawl:
+    post:
+      tags:
+        - crawl
+      summary: Start crawl job
+      description: Start a web crawl job (admin only, General domain only)
+      operationId: startCrawl
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - urls
+              properties:
+                urls:
+                  type: array
+                  items:
+                    type: string
+                    format: uri
+                  description: Seed URLs to crawl
+                maxPages:
+                  type: integer
+                  default: 100
+                  description: Maximum pages to crawl
+                domain:
+                  type: string
+                  enum: [general]
+                  default: general
+                  description: Must be "general"
+      responses:
+        '202':
+          description: Crawl job started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrawlStartResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /crawl/status:
+    get:
+      tags:
+        - crawl
+      summary: Get crawl job status
+      description: Get status of a crawl job (admin only)
+      operationId: getCrawlStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: crawlId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Crawl job ID (if omitted, returns all jobs)
+      responses:
+        '200':
+          description: Crawl job status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrawlStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Crawl job not found
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    SearchResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        query:
+          type: string
+        answer:
+          $ref: '#/components/schemas/GroundedAnswer'
+        context:
+          $ref: '#/components/schemas/BuiltContext'
+        multimodal:
+          $ref: '#/components/schemas/MultimodalAnswer'
+        apiKeyStatus:
+          $ref: '#/components/schemas/ApiKeyStatus'
+
+    GroundedAnswer:
+      type: object
+      properties:
+        answer:
+          type: string
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        followups:
+          type: array
+          items:
+            type: string
+
+    Citation:
+      type: object
+      properties:
+        chunk_id:
+          type: integer
+        source:
+          type: string
+          enum: [web, kb, workspace, image]
+        url:
+          type: string
+        title:
+          type: string
+        snippet:
+          type: string
+        confidence:
+          type: number
+
+    BuiltContext:
+      type: object
+      properties:
+        sources:
+          $ref: '#/components/schemas/SourceCounts'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        confidence:
+          type: number
+
+    SourceCounts:
+      type: object
+      properties:
+        web:
+          type: integer
+        kb:
+          type: integer
+        workspace:
+          type: integer
+        image:
+          type: integer
+
+    MultimodalAnswer:
+      type: object
+      properties:
+        text:
+          type: string
+        pdf:
+          type: string
+          format: base64
+        images:
+          type: array
+          items:
+            type: string
+            format: uri
+
+    ApiKeyStatus:
+      type: object
+      properties:
+        tavily:
+          type: boolean
+        brave:
+          type: boolean
+        hasWebSearch:
+          type: boolean
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        kreEnabled:
+          type: boolean
+        services:
+          type: object
+          properties:
+            elasticsearch:
+              type: boolean
+            weaviate:
+              type: boolean
+            redis:
+              type: boolean
+            mongodb:
+              type: boolean
+
+    CrawlStartResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [started]
+        crawlId:
+          type: string
+        urlsQueued:
+          type: integer
+        estimatedTime:
+          type: integer
+          description: Estimated time in seconds
+
+    CrawlStatusResponse:
+      type: object
+      properties:
+        crawlId:
+          type: string
+        status:
+          type: string
+          enum: [running, completed, failed]
+        urlsCrawled:
+          type: integer
+        urlsQueued:
+          type: integer
+        urlsIndexed:
+          type: integer
+        errors:
+          type: integer
+        startTime:
+          type: string
+          format: date-time
+        estimatedCompletion:
+          type: string
+          format: date-time
+        completedTime:
+          type: string
+          format: date-time
+        error:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: "Not authenticated"
+
+    Forbidden:
+      description: Forbidden (domain not allowed or not admin)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: "KRE is only available for General domain"
+
+    ServiceUnavailable:
+      description: KRE disabled
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: "KRE is disabled"

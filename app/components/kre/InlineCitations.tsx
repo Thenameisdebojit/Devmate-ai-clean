@@ -61,8 +61,7 @@ export default function InlineCitations({
   }, [answerText, citations, onCitationClick])
 
   return (
-    <div className="flex flex-wrap items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-      <span className="font-medium mr-2">Sources:</span>
+    <div className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
       {citations.map((citation, index) => (
         <CitationChip
           key={`source-${index}`}

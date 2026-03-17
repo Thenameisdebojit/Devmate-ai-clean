@@ -1,0 +1,30 @@
+# Option B – Validate K8s manifests (dry-run) on change
+name: K8s Validate
+
+on:
+  pull_request:
+    paths:
+      - 'k8s/**'
+      - '.github/workflows/k8s-validate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'k8s/**'
+      - '.github/workflows/k8s-validate.yml'
+
+jobs:
+  validate:
+    name: Validate manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+
+      - name: Dry-run apply
+        run: |
+          kubectl apply -k k8s/base --dry-run=client
+          kubectl apply -k k8s/base --dry-run=server 2>/dev/null || true

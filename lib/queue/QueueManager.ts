@@ -8,6 +8,11 @@ import { getRedisClient } from '../cache/RedisClient'
 
 export type QueueType = 'embeddings' | 'pdf' | 'image' | 'indexing' | 'web-fetch'
 
+/** BullMQ/Redis: queue names must not contain ':' - use hyphen prefix. */
+function getQueueName(queueType: QueueType): string {
+  return `kre-${queueType}`
+}
+
 interface QueueConfig {
   priority: number
   concurrency: number
@@ -97,7 +102,7 @@ export class QueueManager {
     for (const queueType of Object.keys(QUEUE_CONFIGS) as QueueType[]) {
       const config = QUEUE_CONFIGS[queueType]
 
-      const queue = new Queue(`kre:${queueType}`, {
+      const queue = new Queue(getQueueName(queueType), {
         connection,
         defaultJobOptions: {
           attempts: config.attempts,
@@ -177,7 +182,7 @@ export class QueueManager {
     }
 
     const worker = new Worker(
-      `kre:${queueType}`,
+      getQueueName(queueType),
       async (job) => {
         try {
           const result = await processor({ data: job.data as T })

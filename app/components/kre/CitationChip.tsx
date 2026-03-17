@@ -39,7 +39,7 @@ export default function CitationChip({ index, citation, onClick }: CitationChipP
         onClick={onClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="inline-flex items-center justify-center w-6 h-6 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 rounded-full hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors cursor-pointer"
+        className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-medium text-[#21808d] dark:text-[#21808d] bg-[#21808d]/10 dark:bg-[#21808d]/20 rounded hover:bg-[#21808d]/20 dark:hover:bg-[#21808d]/30 transition-colors cursor-pointer leading-none"
         aria-label={`Citation ${index + 1}: ${getSourceLabel()}`}
       >
         {index + 1}
@@ -54,10 +54,16 @@ export default function CitationChip({ index, citation, onClick }: CitationChipP
             exit={{ opacity: 0, y: 5 }}
             className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 z-50"
           >
-            <div className="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg px-3 py-2 shadow-lg max-w-xs whitespace-nowrap">
+            <div className="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg px-3 py-2 shadow-lg max-w-xs">
               <div className="font-semibold mb-1">{getSourceLabel()}</div>
+              {citation.fileName && (
+                <div className="text-gray-300 mb-1">{citation.fileName}</div>
+              )}
               {citation.page && (
                 <div className="text-gray-400">Page {citation.page}</div>
+              )}
+              {citation.url && !citation.fileName && (
+                <div className="text-gray-400 truncate max-w-xs">{citation.url}</div>
               )}
               <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900 dark:border-t-gray-800"></div>
             </div>

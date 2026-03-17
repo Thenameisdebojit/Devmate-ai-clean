@@ -15,12 +15,12 @@ interface AnswerFirstLayoutProps {
 export default function AnswerFirstLayout({ children, className = '' }: AnswerFirstLayoutProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className={`w-full ${className}`}
+      transition={{ duration: 0.2 }}
+      className={`w-full max-w-[896px] mx-auto px-8 ${className}`}
     >
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+      <div className="text-gray-900 dark:text-gray-100">
         {children}
       </div>
     </motion.div>

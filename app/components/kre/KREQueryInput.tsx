@@ -6,12 +6,15 @@
 'use client'
 
 import { useState, KeyboardEvent } from 'react'
-import SearchModeToggle, { SearchScope } from './SearchModeToggle'
+import SearchModeToggle from './SearchModeToggle'
+import { SearchScope } from './SearchScopeSelector'
 
 interface KREQueryInputProps {
   onSearch: (query: string, scope: SearchScope) => void | Promise<void>
+  onScopeChange?: (scope: SearchScope) => void
   isLoading?: boolean
   initialQuery?: string
+  initialScope?: SearchScope
   sourceCounts?: {
     web?: number
     kb?: number
@@ -22,12 +25,19 @@ interface KREQueryInputProps {
 
 export default function KREQueryInput({
   onSearch,
+  onScopeChange,
   isLoading = false,
   initialQuery = '',
+  initialScope = 'all',
   sourceCounts,
 }: KREQueryInputProps) {
   const [query, setQuery] = useState(initialQuery)
-  const [scope, setScope] = useState<SearchScope>('all')
+  const [scope, setScope] = useState<SearchScope>(initialScope)
+  
+  const handleScopeChange = (newScope: SearchScope) => {
+    setScope(newScope)
+    onScopeChange?.(newScope)
+  }
 
   const handleSearch = () => {
     if (query.trim() && !isLoading) {
@@ -82,7 +92,7 @@ export default function KREQueryInput({
       </div>
 
       {/* Mode Toggle */}
-      <SearchModeToggle mode={scope} onModeChange={setScope} sourceCounts={sourceCounts} compact />
+      <SearchModeToggle mode={scope} onModeChange={handleScopeChange} sourceCounts={sourceCounts} compact />
     </div>
   )
 }

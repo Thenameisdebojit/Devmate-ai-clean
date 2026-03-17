@@ -263,12 +263,12 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
         // #region agent log
         fetch('http://127.0.0.1:7242/ingest/fe742378-fb51-48f7-9ab2-5f48302b4b88',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'AppGeneratorIDE.tsx:250',message:'Fetching file list',data:{url:`/api/runtime/file/list?projectId=${projectId}`},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
         // #endregion
-        const response = await fetch(`/api/runtime/file/list?projectId=${projectId}`)
+      const response = await fetch(`/api/runtime/file/list?projectId=${projectId}`)
         // #region agent log
         fetch('http://127.0.0.1:7242/ingest/fe742378-fb51-48f7-9ab2-5f48302b4b88',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'AppGeneratorIDE.tsx:252',message:'File list response received',data:{ok:response.ok,status:response.status},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
         // #endregion
-        if (response.ok) {
-          const data = await response.json()
+      if (response.ok) {
+        const data = await response.json()
           const regularFiles = data.files || []
           // #region agent log
           fetch('http://127.0.0.1:7242/ingest/fe742378-fb51-48f7-9ab2-5f48302b4b88',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'AppGeneratorIDE.tsx:256',message:'Files loaded',data:{fileCount:regularFiles.length,firstFewFiles:regularFiles.slice(0,5).map(f=>f.path)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
@@ -289,13 +289,13 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
           const errorText = await response.text().catch(()=>'unknown')
           fetch('http://127.0.0.1:7242/ingest/fe742378-fb51-48f7-9ab2-5f48302b4b88',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'AppGeneratorIDE.tsx:264',message:'File list API error',data:{status:response.status,error:errorText},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
           // #endregion
-        }
-      } catch (error) {
+      }
+    } catch (error) {
         // #region agent log
         fetch('http://127.0.0.1:7242/ingest/fe742378-fb51-48f7-9ab2-5f48302b4b88',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'AppGeneratorIDE.tsx:267',message:'loadFiles exception',data:{error:error instanceof Error?error.message:'unknown'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
         // #endregion
-        console.error('Failed to load files:', error)
-      }
+      console.error('Failed to load files:', error)
+    }
     }, 300)
   }, [projectId, workspaceInitialized, workspaceStage])
 
@@ -677,13 +677,13 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
       const existingTab = prev.find(tab => tab.path === filePath && tab.type === 'file')
       if (existingTab) {
         // Switch to existing tab
-        setActiveFile(filePath)
+    setActiveFile(filePath)
         // Load content if not already loaded
         const tabWithContent = prev.find(tab => tab.path === filePath)
         if (tabWithContent && 'content' in tabWithContent && tabWithContent.content !== undefined) {
           setFileContent(tabWithContent.content as string)
         } else {
-          loadFileContent(filePath)
+    loadFileContent(filePath)
         }
         return prev
       }
@@ -1013,7 +1013,7 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
       setAgentState('thinking')
       setAgentMessage('Creating starter project...')
 
-      // Add user message
+    // Add user message
       const userMessage = sessionManager.addMessage(currentDomain, projectId, {
         type: 'user',
         content: intent.description || 'Create a new project',
@@ -1309,8 +1309,8 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
                   case 'PLAN_PROPOSED':
                   case 'STEP_COMPLETED':
                     const obsMessage = sessionManager.addMessage(currentDomain, projectId, {
-                      type: 'observation',
-                      content: event.payload.message || JSON.stringify(event.payload),
+                        type: 'observation',
+                        content: event.payload.message || JSON.stringify(event.payload),
                     })
                     setAiMessages((prev) => [...prev, obsMessage])
                     break
@@ -1320,7 +1320,7 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
                     // PHASE D: Context-aware error message
                     const execContextError = getContextAwareErrorMessage(event.payload.error || 'Execution error', workspaceStage, files.length)
                     const execErrorMessage = sessionManager.addMessage(currentDomain, projectId, {
-                      type: 'error',
+                        type: 'error',
                       content: execContextError,
                     })
                     setAiMessages((prev) => [...prev, execErrorMessage])
@@ -1377,7 +1377,7 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
       }
       
       const errorMessage = sessionManager.addMessage(currentDomain, projectId, {
-        type: 'error',
+          type: 'error',
         content: errorContent,
       })
       setAiMessages((prev) => [...prev, errorMessage])
@@ -1693,10 +1693,10 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
             onResize={setSidebarWidth}
           >
             {activeView === 'explorer' && (
-              <IDESidebar
-                files={files}
-                selectedFile={activeFile}
-                onFileSelect={handleFileSelect}
+        <IDESidebar
+          files={files}
+          selectedFile={activeFile}
+          onFileSelect={handleFileSelect}
                 projectId={projectId}
                 onFilesChange={loadFiles}
                 aiModifiedFiles={aiModifiedFiles}
@@ -1792,8 +1792,8 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
             // File Editor (as a tab)
             <IDECodePlayground
               projectId={projectId}
-              filePath={activeFile}
-              content={fileContent}
+            filePath={activeFile}
+            content={fileContent}
               onSave={(content) => {
                 if (activeFile) {
                   handleFileSave(activeFile, content)
@@ -1801,7 +1801,7 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
                   alert('No file selected. Please select a file or create a new one first.')
                 }
               }}
-              onChange={setFileContent}
+            onChange={setFileContent}
               editorSettings={editorSettings}
               splitEditor={splitEditor}
               onToggleSplitEditor={() => setSplitEditor(!splitEditor)}
@@ -1823,7 +1823,7 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
                 </div>
               </div>
             )}
-          </div>
+        </div>
 
           {/* Split Editor (Secondary Editor) */}
           {splitEditor && (
@@ -1833,7 +1833,7 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
               </div>
               {activeFile ? (
                 <IDECodePlayground
-                  projectId={projectId}
+            projectId={projectId}
                   filePath={activeFile}
                   content={fileContent}
                   onSave={(content) => {
@@ -1877,14 +1877,14 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
             resizeHandlePosition="left" // Resize handle on left for right sidebar
           >
             <div className="h-full flex flex-col border-l border-gray-200 dark:border-gray-800">
-              {/* AI Chat */}
+          {/* AI Chat */}
               <div className="flex-1 min-h-0">
-                <IDEChat
-                  messages={aiMessages}
-                  confidenceReport={confidenceReport}
+          <IDEChat
+            messages={aiMessages}
+            confidenceReport={confidenceReport}
                   onCommand={handleCommand}
-                  onPlanApproved={handlePlanApproved}
-                  onStepApproved={handleStepApproved}
+            onPlanApproved={handlePlanApproved}
+            onStepApproved={handleStepApproved}
                   className="h-full"
                   disabled={!workspaceInitialized}
                   isProcessing={isProcessing}
@@ -1902,10 +1902,10 @@ export default function AppGeneratorIDE({ projectId: initialProjectId }: AppGene
 
       {/* PHASE 5: Bottom Panel (Terminal / Preview / Console / Problems) */}
       <IDEBottomPanel
-        projectId={projectId}
+            projectId={projectId}
         previewUrl={runtimeState?.previewUrl}
         previewStatus={runtimeState?.previewStatus}
-        runtimeState={runtimeState}
+            runtimeState={runtimeState}
         buildErrors={runtimeState?.buildErrors || []}
         onErrorClick={(file, line) => {
           // Open file at line

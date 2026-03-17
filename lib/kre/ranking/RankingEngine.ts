@@ -39,7 +39,7 @@ export class RankingEngine {
     // Calculate scores for each chunk
     const scored = chunks.map(chunk => {
       const relevanceScore = this.calculateRelevance(chunk, query)
-      const freshnessScore = this.calculateFreshness(chunk)
+      const freshnessScore = this.calculateFreshness(chunk, query)
       const authorityScore = this.calculateAuthority(chunk)
       const contextScore = this.calculateContextMatch(chunk, query, options.projectId)
 
@@ -103,9 +103,9 @@ export class RankingEngine {
   }
 
   /**
-   * Calculate freshness score
+   * Calculate freshness score with query-type dependent decay
    */
-  private calculateFreshness(chunk: ContextChunk): number {
+  private calculateFreshness(chunk: ContextChunk, query?: NormalizedQuery): number {
     if (!chunk.metadata.publishedAt) {
       // No date info, default to medium freshness
       return 0.5
@@ -115,12 +115,60 @@ export class RankingEngine {
     const now = new Date()
     const daysSince = (now.getTime() - publishedDate.getTime()) / (1000 * 60 * 60 * 24)
 
-    // Freshness decay: newer = higher score
-    if (daysSince < 7) return 1.0 // Very recent
-    if (daysSince < 30) return 0.9 // Recent
-    if (daysSince < 90) return 0.7 // Somewhat recent
-    if (daysSince < 365) return 0.5 // Older
-    return 0.3 // Very old
+    // Determine query type from query intent or keywords
+    const queryType = this.detectQueryType(query)
+
+    // Query-type specific freshness decay
+    let halfLife: number
+    switch (queryType) {
+      case 'news':
+        halfLife = 7 // News queries: 7 days half-life
+        break
+      case 'technical':
+        halfLife = 180 // Technical queries: 180 days half-life
+        break
+      case 'academic':
+        halfLife = 365 // Academic queries: 365 days half-life
+        break
+      default:
+        halfLife = 90 // General queries: 90 days half-life
+    }
+
+    // Exponential decay: score = 0.5^(daysSince / halfLife)
+    const freshnessScore = Math.pow(0.5, daysSince / halfLife)
+    
+    // Cap at 1.0 and ensure minimum of 0.1
+    return Math.max(0.1, Math.min(1.0, freshnessScore))
+  }
+
+  /**
+   * Detect query type from query intent or keywords
+   */
+  private detectQueryType(query?: NormalizedQuery): 'news' | 'technical' | 'academic' | 'general' {
+    if (!query) return 'general'
+
+    const queryText = (query.originalQuery || '').toLowerCase()
+    const keywords = query.keywords.map(k => k.toLowerCase())
+
+    // News indicators
+    const newsKeywords = ['news', 'latest', 'recent', 'today', 'breaking', 'update', 'announcement']
+    if (newsKeywords.some(k => queryText.includes(k) || keywords.includes(k))) {
+      return 'news'
+    }
+
+    // Technical indicators
+    const technicalKeywords = ['how to', 'tutorial', 'guide', 'implementation', 'code', 'api', 'sdk', 'framework']
+    if (technicalKeywords.some(k => queryText.includes(k) || keywords.some(kw => kw.includes(k)))) {
+      return 'technical'
+    }
+
+    // Academic indicators
+    const academicKeywords = ['research', 'study', 'paper', 'thesis', 'academic', 'scholarly', 'journal']
+    if (academicKeywords.some(k => queryText.includes(k) || keywords.includes(k))) {
+      return 'academic'
+    }
+
+    return 'general'
   }
 
   /**

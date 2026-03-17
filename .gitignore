@@ -36,8 +36,7 @@ env/
 **/*SECRET*
 **/*CREDENTIALS*
 
-# IDEs
-.vscode/
+# IDEs (we commit .vscode/settings.json and launch.json for team consistency)
 .idea/
 *.swp
 *.swo

@@ -96,13 +96,25 @@ export async function PUT(
     }
 
     const { id } = await params
-    const { messages, domain } = await req.json()
+    const { messages, domain, projectId, pinned, archived } = await req.json()
 
     await connectDB()
 
-    const updateData: any = { messages }
-    if (domain) {
+    const updateData: any = {}
+    if (messages !== undefined) {
+      updateData.messages = messages
+    }
+    if (domain !== undefined) {
       updateData.domain = domain
+    }
+    if (projectId !== undefined) {
+      updateData.projectId = projectId || null
+    }
+    if (pinned !== undefined) {
+      updateData.pinned = pinned
+    }
+    if (archived !== undefined) {
+      updateData.archived = archived
     }
 
     const chat = await Chat.findOneAndUpdate(

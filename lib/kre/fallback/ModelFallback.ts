@@ -5,6 +5,7 @@
 
 import { HealthMonitor, ModelHealth } from './HealthMonitor'
 import { ModelConfig } from '../generation/types'
+import { VLLMClient } from '../inference/VLLMClient'
 
 export interface FallbackChain {
   primary: ModelConfig
@@ -139,6 +140,9 @@ export class ModelFallback {
    * Get fallback chain for model
    */
   getFallbackChain(model: string): FallbackChain {
+    const hasVLLM = VLLMClient.isEnabled()
+    const vllmModel = process.env.VLLM_MODEL || 'meta-llama/Llama-3.3-70B-Instruct'
+
     // Default fallback chains
     if (model.includes('gpt-4o') && !model.includes('mini')) {
       return {
@@ -150,14 +154,23 @@ export class ModelFallback {
           maxTokens: 2000,
           supportsStructuredOutput: true,
         },
-        secondary: {
-          name: 'gpt-4o-mini',
-          provider: 'openai',
-          model: 'gpt-4o-mini',
-          temperature: 0.2,
-          maxTokens: 2000,
-          supportsStructuredOutput: true,
-        },
+        secondary: hasVLLM
+          ? {
+              name: vllmModel,
+              provider: 'vllm' as any,
+              model: vllmModel,
+              temperature: 0.2,
+              maxTokens: 2000,
+              supportsStructuredOutput: false,
+            }
+          : {
+              name: 'gpt-4o-mini',
+              provider: 'openai',
+              model: 'gpt-4o-mini',
+              temperature: 0.2,
+              maxTokens: 2000,
+              supportsStructuredOutput: true,
+            },
         tertiary: {
           name: 'gemini-2.0-flash-exp',
           provider: 'google',
@@ -179,6 +192,39 @@ export class ModelFallback {
           maxTokens: 2000,
           supportsStructuredOutput: false,
         },
+        secondary: hasVLLM
+          ? {
+              name: vllmModel,
+              provider: 'vllm' as any,
+              model: vllmModel,
+              temperature: 0.2,
+              maxTokens: 2000,
+              supportsStructuredOutput: false,
+            }
+          : process.env.OPENAI_API_KEY
+          ? {
+              name: 'gpt-4o-mini',
+              provider: 'openai',
+              model: 'gpt-4o-mini',
+              temperature: 0.2,
+              maxTokens: 2000,
+              supportsStructuredOutput: true,
+            }
+          : undefined,
+      }
+    }
+
+    // vLLM model fallback chain
+    if (model.includes('llama') || model === vllmModel) {
+      return {
+        primary: {
+          name: vllmModel,
+          provider: 'vllm' as any,
+          model: vllmModel,
+          temperature: 0.2,
+          maxTokens: 2000,
+          supportsStructuredOutput: false,
+        },
         secondary: process.env.OPENAI_API_KEY
           ? {
               name: 'gpt-4o-mini',
@@ -187,6 +233,15 @@ export class ModelFallback {
               temperature: 0.2,
               maxTokens: 2000,
               supportsStructuredOutput: true,
+            }
+          : process.env.GEMINI_API_KEY
+          ? {
+              name: 'gemini-2.0-flash-exp',
+              provider: 'google',
+              model: 'gemini-2.0-flash-exp',
+              temperature: 0.2,
+              maxTokens: 2000,
+              supportsStructuredOutput: false,
             }
           : undefined,
       }

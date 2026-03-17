@@ -24,36 +24,52 @@ export class HallucinationGuard {
 
   /**
    * Check if context is sufficient
+   * RELAXED: Allow generation if we have web sources OR citations OR context text
    */
   checkContext(context: BuiltContext): GuardResult {
-    if (!context || !context.contextText || context.contextText.trim().length === 0) {
+    if (!context) {
       return {
         safe: false,
         reason: 'No context provided',
-        action: 'fallback', // Allow fallback instead of reject
+        action: 'fallback',
         fallbackAllowed: true,
       }
     }
+
+    // Check for any usable context indicators
+    const hasWebSources = context.sources && context.sources.web > 0
+    const hasCitations = context.citations && context.citations.length > 0
+    const hasContextText = context.contextText && context.contextText.trim().length > 50
+    const hasKBSources = context.sources && (context.sources.kb > 0 || context.sources.workspace > 0)
     
-    if (!context.citations || context.citations.length === 0) {
-      return {
-        safe: false,
-        reason: 'No citations provided',
-        action: 'fallback', // Allow fallback instead of reject
-        fallbackAllowed: true,
+    // Allow generation if we have ANY of these indicators
+    if (hasWebSources || hasCitations || hasContextText || hasKBSources) {
+      console.log('[HallucinationGuard] Context sufficient:', {
+        hasWebSources,
+        hasCitations,
+        hasContextText: hasContextText,
+        hasKBSources,
+        confidence: context.confidence,
+      })
+      return { 
+        safe: true, 
+        fallbackAllowed: true, // Allow fallback as backup
+        action: 'proceed'
       }
     }
 
-    if (context.confidence < 0.3) {
-      return {
-        safe: false,
-        reason: 'Context confidence too low',
-        action: 'fallback', // Allow fallback instead of reject
-        fallbackAllowed: true,
-      }
+    // Only reject if truly empty
+    console.warn('[HallucinationGuard] Context insufficient:', {
+      contextTextLength: context.contextText?.length || 0,
+      citationsCount: context.citations?.length || 0,
+      sources: context.sources,
+    })
+    return { 
+      safe: false, 
+      reason: 'No usable context (no web sources, citations, or context text)',
+      action: 'fallback',
+      fallbackAllowed: true 
     }
-
-    return { safe: true, fallbackAllowed: false }
   }
 
   /**
@@ -273,13 +289,50 @@ export class HallucinationGuard {
   }
 
   /**
-   * Get fallback answer (uses LLM knowledge with transparency)
+   * Get fallback answer
+   * Returns retrieval-only response if confidence < 0.5, otherwise uses LLM knowledge with transparency
    */
-  getFallbackAnswer(): GroundedAnswer {
+  getFallbackAnswer(context?: BuiltContext, confidence?: number): GroundedAnswer {
+    const finalConfidence = confidence ?? 0.65
+
+    // If confidence is very low (< 0.5), return retrieval-only response
+    if (finalConfidence < 0.5 && context && context.citations.length > 0) {
+      // Build sources list from context
+      const sourcesList = context.citations
+        .map((citation, index) => {
+          const source = citation.url || citation.fileName || `Source ${index + 1}`
+          return `- ${source}`
+        })
+        .join('\n')
+
+      return {
+        answer: `**Sources Found**\n\nI found ${context.citations.length} relevant source(s) for your query, but I cannot generate a confident answer based on them. Here are the sources:\n\n${sourcesList}\n\nPlease review these sources directly for the information you need.`,
+        citations: context.citations.map((citation, index) => ({
+          chunk_id: index,
+          source: citation.source || 'unknown',
+          url: citation.url,
+          fileName: citation.fileName,
+        })),
+        confidence: finalConfidence,
+        followups: [],
+        metadata: {
+          fallbackUsed: true,
+          fallbackReason: 'Low confidence - retrieval-only mode',
+          retrievalOnly: true,
+        },
+      }
+    }
+
+    // Standard fallback with LLM knowledge
     return {
       answer: '⚠️ **Limited Sources** - This answer uses AI knowledge. For verified sources, configure web search APIs (TAVILY_API_KEY or BRAVE_API_KEY).',
-      citations: [],
-      confidence: 0.65, // Medium confidence for fallback
+      citations: context?.citations.map((citation, index) => ({
+        chunk_id: index,
+        source: citation.source || 'unknown',
+        url: citation.url,
+        fileName: citation.fileName,
+      })) || [],
+      confidence: finalConfidence,
       followups: [],
       metadata: {
         fallbackUsed: true,

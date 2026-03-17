@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { useChatStore, AIModelSelection } from '@/app/store/useChatStore'
 
 interface Source {
   title: string
@@ -28,6 +29,7 @@ export default function ResearchPanel() {
   const [model, setModel] = useState('gemini-3-pro')
   const [searchDepth, setSearchDepth] = useState<'basic' | 'advanced'>('basic')
   const [expandedSources, setExpandedSources] = useState<Set<number>>(new Set())
+  const { getThinkingForModel, setThinkingForModel } = useChatStore()
 
   const handleSearch = async () => {
     if (!query.trim()) {
@@ -91,14 +93,30 @@ export default function ResearchPanel() {
               onChange={(e) => setModel(e.target.value)}
               className="px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="gpt-5.1">GPT-5.1</option>
+              <option value="gpt-5.2">GPT-5.2</option>
               <option value="gemini-3-pro">Gemini 3 Pro</option>
               <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="grok-4.1">Grok 4.1</option>
               <option value="kimi-k2">Kimi K2</option>
               <option value="deepseek-3">DeepSeek 3</option>
-              <option value="grok-4">Grok 4</option>
               <option value="auto">Auto (Best Model)</option>
             </select>
+            {model !== 'auto' && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50">
+                <span className="text-xs text-gray-600 dark:text-gray-400">Thinking</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={getThinkingForModel(model as AIModelSelection)}
+                  onClick={() => setThinkingForModel(model as AIModelSelection, !getThinkingForModel(model as AIModelSelection))}
+                  className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
+                    getThinkingForModel(model as AIModelSelection) ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-600'
+                  }`}
+                >
+                  <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${getThinkingForModel(model as AIModelSelection) ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
+            )}
             <select
               value={searchDepth}
               onChange={(e) => setSearchDepth(e.target.value as 'basic' | 'advanced')}

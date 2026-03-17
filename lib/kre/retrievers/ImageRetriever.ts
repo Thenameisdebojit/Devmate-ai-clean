@@ -35,20 +35,22 @@ export class ImageRetriever {
    */
   async retrieve(query: string, userId: string, groupIds: string[] | undefined): Promise<ContextChunk[]> {
     if (!this.config.imageSearchEnabled) {
+      console.log('[ImageRetriever] Image search disabled')
       return []
     }
 
     const allChunks: ContextChunk[] = []
 
-    // Search in parallel: Bing and local KB
-    const [bingChunks, localChunks] = await Promise.all([
+    // Search in parallel: Bing, Tavily, and local KB
+    const [bingChunks, tavilyChunks, localChunks] = await Promise.all([
       this.searchBing(query),
+      this.searchTavilyImages(query),
       this.searchLocalImages(query, userId, groupIds),
     ])
 
-    allChunks.push(...bingChunks, ...localChunks)
+    allChunks.push(...bingChunks, ...tavilyChunks, ...localChunks)
 
-    console.log(`[ImageRetriever] Retrieved ${allChunks.length} image chunks`)
+    console.log(`[ImageRetriever] Retrieved ${allChunks.length} image chunks (Bing: ${bingChunks.length}, Tavily: ${tavilyChunks.length}, Local: ${localChunks.length})`)
     return allChunks
   }
 
@@ -164,6 +166,67 @@ export class ImageRetriever {
       console.log(`[ImageRetriever] Found ${chunks.length} local images from KB`)
     } catch (error: any) {
       console.warn('[ImageRetriever] Local image search failed:', error.message)
+    }
+
+    return chunks
+  }
+
+  /**
+   * Search Tavily for images (if API key available)
+   */
+  private async searchTavilyImages(query: string): Promise<ContextChunk[]> {
+    const tavilyApiKey = process.env.TAVILY_API_KEY
+    if (!tavilyApiKey || !this.config.tavilyEnabled) {
+      return []
+    }
+
+    const chunks: ContextChunk[] = []
+
+    try {
+      const response = await fetch('https://api.tavily.com/search', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          api_key: tavilyApiKey,
+          query,
+          search_depth: 'basic',
+          max_results: 10,
+          include_answer: false,
+          include_images: true, // Enable image search
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Tavily API error: ${response.status}`)
+      }
+
+      const data = await response.json()
+
+      // Tavily returns images in the response
+      if (data.images && Array.isArray(data.images)) {
+        for (const imageUrl of data.images.slice(0, 10)) {
+          chunks.push(
+            ContextChunk.create({
+              content: `Image related to: ${query}`,
+              source: 'web',
+              url: imageUrl,
+              confidence: 0.6,
+              modality: 'image',
+              metadata: {
+                imageUrl,
+                caption: `Image related to: ${query}`,
+                fileName: imageUrl.split('/').pop() || 'image',
+              },
+            })
+          )
+        }
+      }
+
+      console.log(`[ImageRetriever] Found ${chunks.length} images from Tavily`)
+    } catch (error: any) {
+      console.warn('[ImageRetriever] Tavily image search failed:', error.message)
     }
 
     return chunks

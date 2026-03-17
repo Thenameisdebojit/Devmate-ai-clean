@@ -2,7 +2,7 @@
 
 import { Message } from '../store/useChatStore'
 import CopyButton from './CopyButton'
-import { FiUser, FiEdit2 } from 'react-icons/fi'
+import { FiEdit2 } from 'react-icons/fi'
 import ReactMarkdown from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { vscDarkPlus, oneLight } from 'react-syntax-highlighter/dist/cjs/styles/prism'
@@ -22,42 +22,27 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
         isUser 
           ? 'bg-transparent' 
           : 'bg-gradient-to-r from-gray-50/80 to-gray-100/50 dark:from-gray-800/50 dark:to-gray-900/30 backdrop-blur-sm'
-      } py-5 px-5 rounded-xl transition-all duration-300 ease-out animate-in fade-in slide-in-from-bottom-4 hover:shadow-md dark:hover:shadow-indigo-500/5`}
+      } py-5 px-5 rounded-xl transition-all duration-300 ease-out animate-in fade-in slide-in-from-bottom-4 hover:shadow-md dark:hover:shadow-[#21808d]/5`}
     >
-      <div className="w-full flex gap-4 max-w-full">
-        {/* Avatar */}
-        <div className="flex-shrink-0">
-          {isUser ? (
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-indigo-700 flex items-center justify-center shadow-md">
-              <FiUser className="w-5 h-5 text-white" />
-            </div>
-          ) : (
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-              <span className="text-sm text-white font-bold">D</span>
-            </div>
-          )}
-        </div>
-
-        {/* Content */}
+      <div className="w-full flex flex-col max-w-full">
+        {/* Content - no avatar, no You/Devmate label (Perplexity-style) */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-3 flex-wrap">
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">
-              {isUser ? 'You' : 'Devmate'}
-            </span>
-            {!isUser && message.modelUsed && (
-              <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-medium">
-                {message.modelUsed.includes('gpt-5.1') ? '⚡ GPT-5.1' : 
+          {!isUser && message.modelUsed && (
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-[#21808d]/10 dark:bg-[#21808d]/20 text-[#21808d] dark:text-[#21808d] font-medium">
+                {message.modelUsed.includes('gpt-5.2') ? '⚡ GPT-5.2' :
+                 message.modelUsed.includes('gpt-5.1') ? '⚡ GPT-5.2' :
                  message.modelUsed.includes('gpt-5') ? '⚡ GPT-5' :
                  message.modelUsed.includes('gemini-3-pro') ? '🔮 Gemini 3 Pro' :
                  message.modelUsed.includes('gemini-2.5-flash') ? '⚡ Gemini 2.5 Flash' :
                  message.modelUsed.includes('kimi-k2') ? '🌙 Kimi K2' :
                  message.modelUsed.includes('deepseek-3') ? '🔍 DeepSeek 3' :
-                 message.modelUsed.includes('grok-4') ? '🚀 Grok 4' : 
+                 message.modelUsed.includes('grok-4.1') ? '🚀 Grok 4.1' :
+                 message.modelUsed.includes('grok-4') ? '🚀 Grok 4.1' :
                  '🤖 AI'}
               </span>
-            )}
-          </div>
-          
+            </div>
+          )}
           <div className="break-words overflow-wrap-anywhere message-content">
             {message.content ? (
               <ReactMarkdown
@@ -143,7 +128,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                     </h3>
                   ),
                   blockquote: ({ children }) => (
-                    <blockquote className="border-l-4 border-indigo-500 pl-4 my-4 italic text-gray-700 dark:text-gray-300">
+                    <blockquote className="border-l-4 border-[#21808d] pl-4 my-4 italic text-gray-700 dark:text-gray-300">
                       {children}
                     </blockquote>
                   ),
@@ -173,7 +158,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
               {isUser && (
                 <button
                   onClick={() => setIsEditing(!isEditing)}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 rounded-lg text-sm transition-colors"
+                  className="flex items-center gap-2 px-3 py-1.5 bg-[#21808d]/30 hover:bg-[#21808d]/50 text-[#21808d] dark:text-[#21808d] rounded-lg text-sm transition-colors"
                   title="Edit message (coming soon)"
                 >
                   <FiEdit2 className="w-4 h-4" />

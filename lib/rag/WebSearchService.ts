@@ -22,6 +22,26 @@ export class WebSearchService {
 
   constructor() {
     this.tavilyApiKey = process.env.TAVILY_API_KEY || null
+    if (this.tavilyApiKey) {
+      console.log('[WebSearchService] TAVILY_API_KEY initialized')
+    } else {
+      console.warn('[WebSearchService] TAVILY_API_KEY not found in environment')
+    }
+  }
+
+  /**
+   * Refresh API key from environment (useful for runtime checks)
+   */
+  refreshApiKey(): void {
+    const newKey = process.env.TAVILY_API_KEY || null
+    const wasAvailable = !!this.tavilyApiKey
+    const isAvailable = !!newKey
+    
+    this.tavilyApiKey = newKey
+    
+    if (wasAvailable !== isAvailable) {
+      console.log(`[WebSearchService] API key status changed: ${wasAvailable ? 'available' : 'unavailable'} -> ${isAvailable ? 'available' : 'unavailable'}`)
+    }
   }
 
   /**
@@ -79,9 +99,15 @@ export class WebSearchService {
 
   /**
    * Check if web search is available
+   * Optionally refresh API key before checking
    */
-  isAvailable(): boolean {
-    return !!this.tavilyApiKey
+  isAvailable(refresh: boolean = false): boolean {
+    if (refresh) {
+      this.refreshApiKey()
+    }
+    const available = !!this.tavilyApiKey
+    console.log(`[WebSearchService] isAvailable(${refresh ? 'refreshed' : 'cached'}): ${available}`)
+    return available
   }
 
   /**

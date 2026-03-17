@@ -13,6 +13,9 @@ export interface IChat extends Document {
   userId: mongoose.Types.ObjectId
   title: string
   domain?: string
+  projectId?: mongoose.Types.ObjectId
+  pinned?: boolean
+  archived?: boolean
   messages: IMessage[]
   createdAt: Date
   updatedAt: Date
@@ -43,6 +46,11 @@ const ChatSchema: Schema = new Schema(
       type: String,
       default: 'general',
     },
+    projectId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Project',
+      index: true,
+    },
     messages: [MessageSchema],
   },
   {
@@ -51,5 +59,8 @@ const ChatSchema: Schema = new Schema(
 )
 
 ChatSchema.index({ userId: 1, createdAt: -1 })
+ChatSchema.index({ projectId: 1, createdAt: -1 })
+ChatSchema.index({ userId: 1, pinned: -1, updatedAt: -1 })
+ChatSchema.index({ userId: 1, archived: 1 })
 
 export default (mongoose.models.Chat as Model<IChat>) || mongoose.model<IChat>('Chat', ChatSchema)

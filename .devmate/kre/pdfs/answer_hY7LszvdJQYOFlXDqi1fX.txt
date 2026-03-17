@@ -1,0 +1,39 @@
+
+
+============================================================
+ANSWER REPORT
+============================================================
+
+Query: tell me about IIT bombay
+Generated: 23/2/2026, 12:21:28 am
+Confidence: 65%
+
+
+============================================================
+TABLE OF CONTENTS
+============================================================
+
+Answer ................... Page 1
+
+
+============================================================
+CONTENT
+============================================================
+
+
+============================================================
+Answer
+============================================================
+
+Based on the retrieved sources about "tell me about IIT bombay", I found relevant information. Please check the Links and Images tabs for detailed information from the sources.
+
+
+============================================================
+REFERENCES
+============================================================
+
+[1] https://en.wikipedia.org/wiki/IIT_Bombay
+[2] https://sp-ao.shortpixel.ai/client/to_webp,q_glossy,ret_img,w_696,h_392/https://phodu.club/wp-content/uploads/2025/06/iit-bombay-2.webp
+[3] https://mcdonnell.washu.edu/indian-institute-of-technology-bombay/
+[4] https://ell.stackexchange.com/questions/228407/tell-about-vs-tell-of
+[5] https://www.reddit.com/r/grammar/comments/oo1t6j/tell_about_it/

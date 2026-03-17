@@ -1,0 +1,110 @@
+# RAG Backend Stack (Sprint 8) – run with infra:
+#   docker-compose -f docker-compose.dev.yml -f docker-compose.rag.yml up -d
+# Or start infra first, then: docker-compose -f docker-compose.rag.yml up -d
+# All backend services use the same image; CMD overrides per service.
+
+version: "3.8"
+
+services:
+  # Search service (retrieval: ES + Weaviate + RRF)
+  rag-search:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: devmate-rag-backend:latest
+    container_name: rag-search
+    command: ["uvicorn", "backend.services.search_service.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    environment:
+      ELASTICSEARCH_URL: http://kre-general-elasticsearch:9200
+      WEAVIATE_URL: http://kre-general-weaviate:8080
+      REDIS_URL: redis://kre-general-redis:6379/0
+    networks:
+      - kre-general-network
+    depends_on:
+      kre-general-elasticsearch:
+        condition: service_healthy
+      kre-general-weaviate:
+        condition: service_healthy
+      kre-general-redis:
+        condition: service_healthy
+
+  # Model router (LLM generation)
+  rag-model-router:
+    image: devmate-rag-backend:latest
+    container_name: rag-model-router
+    command: ["uvicorn", "backend.services.model_router.app:app", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "8002:8002"
+    environment:
+      LLM_API_BASE: ${LLM_API_BASE:-http://host.docker.internal:8000/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
+    networks:
+      - kre-general-network
+
+  # Citation verifier
+  rag-citation-verifier:
+    image: devmate-rag-backend:latest
+    container_name: rag-citation-verifier
+    command: ["uvicorn", "backend.services.citation_verifier.app:app", "--host", "0.0.0.0", "--port", "8003"]
+    ports:
+      - "8003:8003"
+    networks:
+      - kre-general-network
+
+  # Hallucination scoring
+  rag-hallucination-scoring:
+    image: devmate-rag-backend:latest
+    container_name: rag-hallucination-scoring
+    command: ["uvicorn", "backend.services.hallucination_scoring.app:app", "--host", "0.0.0.0", "--port", "8004"]
+    ports:
+      - "8004:8004"
+    networks:
+      - kre-general-network
+
+  # Upload service (file upload + status)
+  rag-upload:
+    image: devmate-rag-backend:latest
+    container_name: rag-upload
+    command: ["uvicorn", "backend.services.upload_service.app:app", "--host", "0.0.0.0", "--port", "8005"]
+    ports:
+      - "8005:8005"
+    environment:
+      REDIS_URL: redis://kre-general-redis:6379/0
+      S3_ENDPOINT: kre-general-minio:9000
+      S3_ACCESS_KEY: kre_dev
+      S3_SECRET_KEY: kre_dev_password
+      S3_BUCKET: kre-general-uploads
+    networks:
+      - kre-general-network
+    depends_on:
+      kre-general-redis:
+        condition: service_healthy
+      kre-general-minio:
+        condition: service_healthy
+
+  # RAG Gateway (orchestrator – single entrypoint)
+  rag-gateway:
+    image: devmate-rag-backend:latest
+    container_name: rag-gateway
+    command: ["uvicorn", "backend.services.rag_gateway.app:app", "--host", "0.0.0.0", "--port", "8010"]
+    ports:
+      - "8010:8010"
+    environment:
+      SEARCH_SERVICE_URL: http://rag-search:8001
+      MODEL_ROUTER_URL: http://rag-model-router:8002
+      CITATION_VERIFIER_URL: http://rag-citation-verifier:8003
+      HALLUCINATION_SCORING_URL: http://rag-hallucination-scoring:8004
+    networks:
+      - kre-general-network
+    depends_on:
+      - rag-search
+      - rag-model-router
+      - rag-citation-verifier
+      - rag-hallucination-scoring
+
+networks:
+  kre-general-network:
+    external: true

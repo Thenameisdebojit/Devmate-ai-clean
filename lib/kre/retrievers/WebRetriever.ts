@@ -105,6 +105,10 @@ export class WebRetriever {
             })
           )
         }
+
+        // Also extract images from Tavily response if available
+        // Note: WebSearchService doesn't return images, but we can check the raw response
+        // For now, images are handled by ImageRetriever separately
       } catch (error: any) {
         console.warn('[WebRetriever] Tavily search failed:', error.message)
       }

@@ -1,0 +1,35 @@
+# Option B – Ingress (TLS optional; uncomment and set host/cert for production)
+# Requires ingress controller (e.g. nginx-ingress, ALB Ingress Controller on EKS)
+# Apply: kubectl apply -f k8s/base/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: devmate-app-ingress
+  namespace: devmate-general
+  annotations:
+    # AWS ALB example (EKS):
+    # kubernetes.io/ingress.class: alb
+    # alb.ingress.kubernetes.io/scheme: internet-facing
+    # alb.ingress.kubernetes.io/target-type: ip
+    # alb.ingress.kubernetes.io/healthcheck-path: /api/kre/health
+    # nginx example:
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: devmate.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: devmate-app
+                port:
+                  number: 80
+  # Uncomment for TLS (use cert-manager or static secret)
+  # tls:
+  #   - hosts:
+  #       - devmate.example.com
+  #     secretName: devmate-tls

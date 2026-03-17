@@ -231,7 +231,19 @@ if (process.env.MOONSHOT_API_KEY) {
 // Environment-based model preference
 const PREFERRED_GPT_MODEL = process.env.PREFERRED_GPT_MODEL === 'gpt-4o' ? 'gpt-4o' : 'gpt-4o' // Default to 4o as 5 is not out
 
-export type AIModel = 'openai:gpt-5.1' | 'google:gemini-3-pro' | 'google:gemini-2.5-flash' | 'xai:grok-4' | 'moonshot:kimi-k2' | 'deepseek:deepseek-3'
+export type AIModel =
+  | 'openai:gpt-5.1'
+  | 'openai:gpt-5.2'
+  | 'openai:gpt-5.1-reasoning'
+  | 'openai:gpt-5.2-reasoning'
+  | 'google:gemini-3-pro'
+  | 'google:gemini-2.5-flash'
+  | 'xai:grok-4'
+  | 'xai:grok-4.1'
+  | 'xai:grok-4-reasoning'
+  | 'xai:grok-4.1-reasoning'
+  | 'moonshot:kimi-k2'
+  | 'deepseek:deepseek-3'
 
 export interface AIRequest {
   prompt: string
@@ -241,6 +253,8 @@ export interface AIRequest {
   temperature?: number
   maxTokens?: number
   stream?: boolean
+  /** When true, route to dedicated reasoning models per provider when available. */
+  reasoningMode?: boolean
 }
 
 export interface AIResponse {
@@ -249,93 +263,94 @@ export interface AIResponse {
 }
 
 export function chooseModel(
-  prompt: string, 
-  action?: string, 
-  domain?: string, 
-  userPreference?: string
+  prompt: string,
+  action?: string,
+  domain?: string,
+  userPreference?: string,
+  reasoningMode?: boolean
 ): AIModel {
-  // If user explicitly selected a model (not 'auto'), use it
-  if (userPreference && userPreference !== 'auto') {
-    // Handle new provider:model format (from AIModelSelector)
+  const useReasoning = reasoningMode === true
+
+  const resolveBaseModel = (): AIModel | null => {
+    if (!userPreference || userPreference === 'auto') return null
     const validModels: AIModel[] = [
       'openai:gpt-5.1',
+      'openai:gpt-5.2',
+      'openai:gpt-5.1-reasoning',
+      'openai:gpt-5.2-reasoning',
       'google:gemini-3-pro',
       'google:gemini-2.5-flash',
-      'xai:grok-4', 
+      'xai:grok-4',
+      'xai:grok-4.1',
+      'xai:grok-4-reasoning',
+      'xai:grok-4.1-reasoning',
       'moonshot:kimi-k2',
-      'deepseek:deepseek-3'
+      'deepseek:deepseek-3',
     ]
-    
-    if (validModels.includes(userPreference as AIModel)) {
-      return userPreference as AIModel
+    if (validModels.includes(userPreference as AIModel)) return userPreference as AIModel
+    // Legacy: map removed UI models to current equivalents
+    if (userPreference === 'gpt-5.1' || userPreference === 'chatgpt-5' || userPreference === 'gpt-5') return 'openai:gpt-5.2'
+    if (userPreference === 'gpt-5.2') return 'openai:gpt-5.2'
+    if (userPreference === 'gpt-4o' || userPreference === 'gpt-4o-mini') return 'openai:gpt-5.2'
+    if (userPreference === 'gemini-3-pro' || userPreference === 'gemini-3') return 'google:gemini-3-pro'
+    if (userPreference === 'gemini-2.5-flash' || userPreference === 'gemini-2.5-flash-exp') return 'google:gemini-2.5-flash'
+    if (userPreference === 'gemini-1.5-flash' || userPreference === 'gemini-1.5-pro') return 'google:gemini-2.5-flash'
+    if (userPreference === 'kimi-k2' || userPreference === 'kimi') return 'moonshot:kimi-k2'
+    if (userPreference === 'deepseek-3' || userPreference === 'deepseek') return 'deepseek:deepseek-3'
+    if (userPreference === 'grok-4') return 'xai:grok-4.1'
+    if (userPreference === 'grok-4.1') return 'xai:grok-4.1'
+    return null
+  }
+
+  const base = resolveBaseModel()
+  if (base !== null) {
+    if (useReasoning) {
+      if (base === 'openai:gpt-5.1') return 'openai:gpt-5.1-reasoning'
+      if (base === 'openai:gpt-5.2') return 'openai:gpt-5.2-reasoning'
+      if (base === 'xai:grok-4') return 'xai:grok-4-reasoning'
+      if (base === 'xai:grok-4.1') return 'xai:grok-4.1-reasoning'
     }
-    
-    // Handle legacy format for backward compatibility
-    if (userPreference === 'chatgpt-5' || userPreference === 'gpt-5' || userPreference === 'gpt-5.1') {
-      return 'openai:gpt-5.1'
-    } else if (userPreference === 'gpt-4o' || userPreference === 'gpt-4o-mini') {
-      // GPT-4o removed - map to GPT-5.1
-      return 'openai:gpt-5.1'
-    } else if (userPreference === 'gemini-3-pro' || userPreference === 'gemini-3') {
-      return 'google:gemini-3-pro'
-    } else if (userPreference === 'gemini-2.5-flash' || userPreference === 'gemini-2.5-flash-exp') {
-      return 'google:gemini-2.5-flash'
-    } else if (userPreference === 'gemini-1.5-flash' || userPreference === 'gemini-1.5-pro') {
-      // Gemini 1.5 models removed - map to 2.5 Flash or 3 Pro
-      return 'google:gemini-2.5-flash'
-    } else if (userPreference === 'kimi-k2' || userPreference === 'kimi') {
-      return 'moonshot:kimi-k2'
-    } else if (userPreference === 'deepseek-3' || userPreference === 'deepseek') {
-      return 'deepseek:deepseek-3'
-    } else if (userPreference === 'grok-4') {
-      return 'xai:grok-4'
-    }
-    // Note: Grok 2 removed - any grok-2-1212 or grok-2 preference will fall through to default auto-choose
-    // Removed: grok-vision-beta as requested
+    return base
   }
   
   // Auto mode: intelligent routing with performance optimization
   const lowerPrompt = prompt.toLowerCase()
   const lowerDomain = domain?.toLowerCase() || ''
   const promptLength = prompt.length
-  
-  // Short queries (< 100 chars) -> Gemini 2.5 Flash for speed
+
+  const codeKeywords = ['code', 'build', 'create', 'generate', 'implement', 'function', 'class', 'backend', 'frontend', 'api', 'database', 'app', 'application', 'website', 'program']
+  const hasCodeKeywords = codeKeywords.some(k => lowerPrompt.includes(k) || lowerDomain.includes(k))
+  const codeActions = ['generate', 'rewrite', 'fix']
+  const isCodeAction = action && codeActions.includes(action)
+
+  if (useReasoning) {
+    if (lowerDomain.includes('web') || lowerDomain.includes('development') || hasCodeKeywords || isCodeAction) return 'openai:gpt-5.2-reasoning'
+    if (promptLength > 200 || hasCodeKeywords) return 'openai:gpt-5.2-reasoning'
+    return 'openai:gpt-5.1-reasoning'
+  }
+
   const shortQuery = promptLength < 100
   const simpleKeywords = ['hi', 'hello', 'what', 'how', 'why', 'explain', 'tell me', 'can you']
   const isSimpleQuery = simpleKeywords.some(k => lowerPrompt.startsWith(k))
-  
+
   if (shortQuery && isSimpleQuery && action !== 'generate') {
     return 'google:gemini-2.5-flash'
   }
-  
-  // Code generation and building tasks -> GPT-5.1 or Gemini 3 Pro
-  const codeKeywords = ['code', 'build', 'create', 'generate', 'implement', 'function', 'class', 'backend', 'frontend', 'api', 'database', 'app', 'application', 'website', 'program']
-  const hasCodeKeywords = codeKeywords.some(k => lowerPrompt.includes(k) || lowerDomain.includes(k))
-  
-  // Actions that benefit from smarter models
-  const codeActions = ['generate', 'rewrite', 'fix']
-  const isCodeAction = action && codeActions.includes(action)
-  
-  // Web Development domain always uses GPT-5.1
+
   if (lowerDomain.includes('web') || lowerDomain.includes('development')) {
     return 'openai:gpt-5.1'
   }
-  
-  // Code-related tasks use GPT-5.1
   if (hasCodeKeywords || isCodeAction) {
     return 'openai:gpt-5.1'
   }
-  
-  // Reasoning, summaries, explanations -> Gemini 3 Pro or 2.5 Flash for speed
+
   const reasoningKeywords = ['explain', 'analyze', 'summarize', 'what is', 'how does', 'why', 'describe', 'compare']
   const hasReasoningKeywords = reasoningKeywords.some(k => lowerPrompt.includes(k))
-  
   if (hasReasoningKeywords || action === 'explain') {
     return promptLength > 500 ? 'google:gemini-3-pro' : 'google:gemini-2.5-flash'
   }
-  
-  // Default: use GPT-5.1 for complex tasks, Gemini 2.5 Flash for simple ones
-  return promptLength > 200 || hasCodeKeywords 
+
+  return promptLength > 200 || hasCodeKeywords
     ? 'openai:gpt-5.1'
     : 'google:gemini-2.5-flash'
 }
@@ -865,7 +880,7 @@ export async function callAIModelWithFailover(
   request: AIRequest,
   userPreference?: string
 ): Promise<AIResponse> {
-  const primaryModel = chooseModel(request.prompt, request.action, request.domain, userPreference)
+  const primaryModel = chooseModel(request.prompt, request.action, request.domain, userPreference, request.reasoningMode)
   
   try {
     const text = await callAIModel(primaryModel, request)
@@ -1011,7 +1026,7 @@ export async function* streamAIModelWithFailover(
   request: AIRequest,
   userPreference?: string
 ): AsyncGenerator<string, void, unknown> {
-  const primaryModel = chooseModel(request.prompt, request.action, request.domain, userPreference)
+  const primaryModel = chooseModel(request.prompt, request.action, request.domain, userPreference, request.reasoningMode)
   
   // #region agent log
   console.log(`[DEBUG] streamAIModelWithFailover entry: primaryModel=${primaryModel}, userPreference=${userPreference}`)
@@ -1054,15 +1069,15 @@ export async function* streamAIModelWithFailover(
       if (deepseek) fallbackModels.push('deepseek:deepseek-3')
       if (moonshot) fallbackModels.push('moonshot:kimi-k2')
       if (xai && !isAuthError) {
-        fallbackModels.push('xai:grok-4')
+        fallbackModels.push('xai:grok-4', 'xai:grok-4.1')
       }
     } else {
       // Normal failover logic
-      if (primaryModel === 'openai:gpt-5.1') {
+      if (primaryModel === 'openai:gpt-5.1' || primaryModel === 'openai:gpt-5.2') {
         if (!isQuotaError) {
           fallbackModels.push('google:gemini-3-pro', 'google:gemini-2.5-flash', 'deepseek:deepseek-3', 'moonshot:kimi-k2')
         }
-        if (xai) fallbackModels.push('xai:grok-4')
+        if (xai) fallbackModels.push('xai:grok-4', 'xai:grok-4.1')
       } else if (primaryModel === 'google:gemini-3-pro') {
         if (!isQuotaError) {
           fallbackModels.push('google:gemini-2.5-flash', 'deepseek:deepseek-3', 'moonshot:kimi-k2')
@@ -1087,13 +1102,22 @@ export async function* streamAIModelWithFailover(
         }
         fallbackModels.push('openai:gpt-5.1')
         if (xai) fallbackModels.push('xai:grok-4')
+      } else if (primaryModel.includes('-reasoning')) {
+        if (primaryModel.startsWith('openai')) {
+          if (!isQuotaError && xai) fallbackModels.push('xai:grok-4.1-reasoning', 'xai:grok-4-reasoning')
+          fallbackModels.push('openai:gpt-5.2-reasoning', 'openai:gpt-5.1-reasoning', 'openai:gpt-5.1', 'openai:gpt-5.2')
+          if (!isQuotaError) fallbackModels.push('google:gemini-3-pro', 'google:gemini-2.5-flash')
+        } else if (primaryModel.startsWith('xai')) {
+          if (!isQuotaError) fallbackModels.push('openai:gpt-5.2-reasoning', 'openai:gpt-5.1-reasoning')
+          fallbackModels.push('xai:grok-4.1-reasoning', 'xai:grok-4-reasoning', 'xai:grok-4.1', 'xai:grok-4')
+          fallbackModels.push('openai:gpt-5.1')
+        }
       } else if (primaryModel.startsWith('xai')) {
-        // Only add fallbacks if it's not an auth error (invalid key)
-        const isAuthError = error.status === 401 || error.status === 403 || (error.status === 400 && error.message?.includes('Incorrect API key'))
-        if (!isAuthError && !isQuotaError) {
+        const isAuthErrorX = error.status === 401 || error.status === 403 || (error.status === 400 && error.message?.includes('Incorrect API key'))
+        if (!isAuthErrorX && !isQuotaError) {
           fallbackModels.push('google:gemini-3-pro', 'google:gemini-2.5-flash', 'deepseek:deepseek-3', 'moonshot:kimi-k2')
         }
-        if (!isAuthError) {
+        if (!isAuthErrorX) {
           fallbackModels.push('openai:gpt-5.1')
         }
       } else {
@@ -1173,12 +1197,26 @@ export async function* streamAIModelWithFailover(
   }
 }
 
+const REASONING_SYSTEM_PREFIX = 'Think step by step. Reason carefully before answering. '
+const REASONING_TEMPERATURE = 0.2
+const REASONING_MAX_TOKENS = 8192
+
 export async function* streamAIModel(
   model: AIModel,
   request: AIRequest
 ): AsyncGenerator<string, void, unknown> {
-  const { prompt, systemInstruction, temperature = 0.3, maxTokens = 4096 } = request
-  
+  const isReasoningModel = model.includes('-reasoning')
+  const baseTemp = request.temperature ?? 0.3
+  const baseMaxTokens = request.maxTokens ?? 4096
+  const baseSystem = request.systemInstruction
+  const temperature = isReasoningModel ? REASONING_TEMPERATURE : baseTemp
+  const maxTokens = isReasoningModel ? REASONING_MAX_TOKENS : baseMaxTokens
+  const systemInstruction = isReasoningModel && baseSystem
+    ? REASONING_SYSTEM_PREFIX + baseSystem
+    : baseSystem
+  const effectiveRequest: AIRequest = { ...request, temperature, maxTokens, systemInstruction }
+  const { prompt } = effectiveRequest
+
   // PHASE C¾: Extract provider and check capabilities
   const rawProvider = model.split(':')[0]
   // Map 'google' to 'gemini' for provider name
@@ -1218,7 +1256,7 @@ export async function* streamAIModel(
       fetch('http://127.0.0.1:7242/ingest/fe742378-fb51-48f7-9ab2-5f48302b4b88',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiOrchestrator.ts:789',message:'Calling callAIModel for non-streaming',data:{model,provider,normalizedModel},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'H1'})}).catch(()=>{});
       // #endregion
       
-      const response = await callAIModel(model, request)
+      const response = await callAIModel(model, effectiveRequest)
       // Yield the entire response as a single chunk for non-streaming providers
       if (response) {
         yield response

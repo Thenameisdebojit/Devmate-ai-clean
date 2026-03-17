@@ -4,7 +4,7 @@
 
 import { CitationReference } from '../generation/types'
 
-export type AnswerFormat = 'text' | 'pdf' | 'images' | 'all'
+export type AnswerFormat = 'text' | 'pdf' | 'images' | 'audio' | 'all'
 
 export interface TextAnswer {
   markdown: string
@@ -48,10 +48,24 @@ export interface ImageAnswer {
   }
 }
 
+export interface AudioAnswer {
+  transcription: string
+  language?: string
+  duration?: number
+  segments?: Array<{
+    start: number
+    end: number
+    text: string
+  }>
+  confidence?: number
+  provider: 'openai' | 'local-whisper'
+}
+
 export interface MultimodalAnswer {
   text: TextAnswer
   pdf?: PDFAnswer
   images: ImageAnswer[]
+  audio?: AudioAnswer
   confidence: number
   citations?: CitationReference[]
   followups?: string[]
@@ -61,5 +75,6 @@ export interface MultimodalAnswer {
     query: string
     pdfGenerated?: boolean
     imageCount?: number
+    audioTranscribed?: boolean
   }
 }

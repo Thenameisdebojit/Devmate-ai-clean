@@ -1,5 +1,11 @@
-import pdfParse from 'pdf-parse'
 import { CaptionGenerator } from './CaptionGenerator'
+
+/** Lazy load pdf-parse (no default export in some builds); use when processing PDFs. */
+async function getPdfParse(): Promise<(buffer: Buffer) => Promise<{ text: string; numpages: number }>> {
+  const mod = await import('pdf-parse')
+  const fn = (mod as any).default ?? mod
+  return typeof fn === 'function' ? fn : fn.default
+}
 
 /**
  * Processes PDFs: extract text and generate summary caption
@@ -28,7 +34,8 @@ export class PDFProcessor {
     }>
   }> {
     try {
-      // Extract text from PDF
+      // Extract text from PDF (lazy load pdf-parse for Next.js compatibility)
+      const pdfParse = await getPdfParse()
       const pdfData = await pdfParse(pdfBuffer)
       let extractedText = pdfData.text
       const pageCount = pdfData.numpages

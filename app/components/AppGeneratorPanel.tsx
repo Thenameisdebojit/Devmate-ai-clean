@@ -31,6 +31,7 @@ interface GeneratedProject {
     projectId: string
     checkpointId: string
     fileCount: number
+    generationComplete?: boolean
   }
 }
 
@@ -322,6 +323,7 @@ export default function AppGeneratorPanel() {
     const file = files.find((f) => f.path === path)
     if (file && file.content !== undefined) {
       // Add or update tab
+      const fileContent = file.content || ''
       setEditorTabs((prev) => {
         const existing = prev.find((t) => t.path === path)
         if (existing) {
@@ -331,9 +333,9 @@ export default function AppGeneratorPanel() {
           ...prev,
           {
             path: file.path,
-            content: file.content,
+            content: fileContent,
             dirty: false,
-            modifiedByAI: file.modifiedByAI,
+            modifiedByAI: file.modifiedByAI || false,
           },
         ]
       })
@@ -512,7 +514,7 @@ npm start
     minimalFiles.forEach((file) => {
       daemon.dispatch({
         type: 'FILE_CHANGED',
-        payload: { path: file.path, content: file.content },
+        payload: { path: file.path, content: file.content || '' },
       })
     })
     
@@ -522,7 +524,7 @@ npm start
       setEditorTabs([
         {
           path: firstFile.path,
-          content: firstFile.content,
+          content: firstFile.content || '',
           dirty: false,
           modifiedByAI: false,
         },
@@ -770,7 +772,7 @@ npm start
           type: 'done',
           context: {
             filesModified: projectData.files.length,
-            timeElapsed: Date.now() - (messages[0]?.timestamp || Date.now()),
+            timeElapsed: Date.now() - (aiMessages[0]?.timestamp || Date.now()),
           },
         })
 
@@ -792,7 +794,9 @@ npm start
         if (generationComplete) {
           toast.success('Application generated successfully!')
         } else {
-          toast.warning('Generation in progress. Please wait for completion before running.')
+          toast('Generation in progress. Please wait for completion before running.', {
+            icon: '⚠️',
+          })
         }
       }
     } catch (error: any) {
@@ -869,7 +873,7 @@ npm start
         await handleRun()
         break
       case 'explain':
-        await handleExplainArchitecture()
+        await handleExplain()
         break
       case 'optimize':
         await handleOptimize()
@@ -1095,7 +1099,7 @@ npm start
               onFileRevert={handleFileRevert}
               onRefresh={() => {
                 // TODO: Implement refresh
-                toast.info('Refresh functionality will be implemented')
+                toast('Refresh functionality will be implemented', { icon: 'ℹ️' })
               }}
               projectId={currentProjectId}
             />

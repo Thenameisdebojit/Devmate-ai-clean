@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type AIModelSelection = 'auto' | 'gpt-5.1' | 'gemini-3-pro' | 'gemini-2.5-flash' | 'grok-4' | 'kimi-k2' | 'deepseek-3'
+export type AIModelSelection = 'auto' | 'gpt-5.2' | 'gemini-3-pro' | 'gemini-2.5-flash' | 'grok-4.1' | 'kimi-k2' | 'deepseek-3' | 'meta-llama'
 
 export interface Message {
   id: string
@@ -21,11 +21,29 @@ export interface LastRequest {
   domain?: string
 }
 
+const THINKING_BY_MODEL_KEY = 'devmate-thinking-by-model'
+
+function loadThinkingByModel(): Partial<Record<AIModelSelection, boolean>> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = localStorage.getItem(THINKING_BY_MODEL_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, boolean>
+    const valid: AIModelSelection[] = ['auto', 'gpt-5.2', 'gemini-3-pro', 'gemini-2.5-flash', 'grok-4.1', 'kimi-k2', 'deepseek-3', 'meta-llama']
+    const out: Partial<Record<AIModelSelection, boolean>> = {}
+    valid.forEach((m) => { if (typeof parsed[m] === 'boolean') out[m] = parsed[m] })
+    return out
+  } catch {
+    return {}
+  }
+}
+
 interface ChatStore {
   messages: Message[]
   lastRequest: LastRequest | null
   currentDomain: string
   selectedModel: AIModelSelection
+  thinkingByModel: Partial<Record<AIModelSelection, boolean>>
   addMessage: (message: Omit<Message, 'id' | 'timestamp'>) => void
   clearMessages: () => void
   exportConversation: () => void
@@ -35,14 +53,25 @@ interface ChatStore {
   setMessages: (messages: Message[]) => void
   setDomain: (domain: string) => void
   setSelectedModel: (model: AIModelSelection) => void
+  setThinkingForModel: (model: AIModelSelection, enabled: boolean) => void
+  getThinkingForModel: (model: AIModelSelection) => boolean
+  getThinkingEnabled: () => boolean
 }
 
 export const useChatStore = create<ChatStore>((set, get) => ({
   messages: [],
   lastRequest: null,
   currentDomain: typeof window !== 'undefined' ? localStorage.getItem('devmate-domain') || 'general' : 'general',
-  selectedModel: (typeof window !== 'undefined' ? localStorage.getItem('devmate-model') : null) as AIModelSelection || 'auto',
-  
+  selectedModel: (() => {
+    if (typeof window === 'undefined') return 'auto'
+    const raw = localStorage.getItem('devmate-model') as AIModelSelection | null
+    if (raw === 'gpt-5.1') return 'gpt-5.2'
+    if (raw === 'grok-4') return 'grok-4.1'
+    const valid: AIModelSelection[] = ['auto', 'gpt-5.2', 'gemini-3-pro', 'gemini-2.5-flash', 'grok-4.1', 'kimi-k2', 'deepseek-3', 'meta-llama']
+    return valid.includes(raw as any) ? (raw as AIModelSelection) : 'auto'
+  })(),
+  thinkingByModel: loadThinkingByModel(),
+
   addMessage: (message) => {
     const timestamp = Date.now()
     const newMessage: Message = {
@@ -93,7 +122,28 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     }
     set({ selectedModel: model })
   },
-  
+
+  setThinkingForModel: (model, enabled) => {
+    set((state) => {
+      const next = { ...state.thinkingByModel, [model]: enabled }
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(THINKING_BY_MODEL_KEY, JSON.stringify(next))
+        } catch {}
+      }
+      return { thinkingByModel: next }
+    })
+  },
+  getThinkingForModel: (model) => {
+    const { thinkingByModel } = get()
+    return thinkingByModel[model] ?? false
+  },
+  getThinkingEnabled: () => {
+    const { selectedModel, thinkingByModel } = get()
+    if (selectedModel === 'auto') return false
+    return thinkingByModel[selectedModel] ?? false
+  },
+
   exportConversation: () => {
     const { messages } = get()
     const text = messages

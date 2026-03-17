@@ -23,6 +23,11 @@ export interface KREConfig {
   contextMemoryTTL: number // days
   queryReuseThreshold: number
   contextEnrichmentThreshold: number
+  // vLLM flags
+  vllmEnabled: boolean
+  vllmUrl: string
+  vllmModel: string
+  vllmTimeout: number
 }
 
 /**
@@ -50,6 +55,11 @@ export function getKREConfig(): KREConfig {
     contextMemoryTTL: parseInt(process.env.KRE_CONTEXT_MEMORY_TTL || '90'), // 90 days
     queryReuseThreshold: parseFloat(process.env.KRE_QUERY_REUSE_THRESHOLD || '0.8'),
     contextEnrichmentThreshold: parseFloat(process.env.KRE_CONTEXT_ENRICHMENT_THRESHOLD || '0.6'),
+    // vLLM configuration
+    vllmEnabled: process.env.VLLM_ENABLED === 'true',
+    vllmUrl: process.env.VLLM_URL || 'http://localhost:8000',
+    vllmModel: process.env.VLLM_MODEL || 'meta-llama/Llama-3.3-70B-Instruct',
+    vllmTimeout: parseInt(process.env.VLLM_TIMEOUT || '30000'),
   }
 }
 
