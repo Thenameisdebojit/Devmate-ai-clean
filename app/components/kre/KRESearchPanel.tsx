@@ -47,6 +47,7 @@ interface KRESearchPanelProps {
   conversationMessages?: ConversationMessage[]
   /** Optional initial question to auto-run once (e.g. from a clicked news article). */
   initialQuestion?: string
+  onOpenAuth?: () => void
 }
 
 export default function KRESearchPanel({
@@ -54,6 +55,7 @@ export default function KRESearchPanel({
   onConversationChange,
   conversationMessages = [],
   initialQuestion,
+  onOpenAuth,
 }: KRESearchPanelProps) {
   const params = useParams()
   const domainId = params.domain as string
@@ -823,6 +825,7 @@ export default function KRESearchPanel({
           message={error}
           onRetry={query ? handleSearchAgain : undefined}
           onDismiss={() => setError(null)}
+          onOpenAuth={onOpenAuth}
         />
       )}
 

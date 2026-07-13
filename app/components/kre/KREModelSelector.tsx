@@ -8,10 +8,15 @@ import { useChatStore, AIModelSelection } from '@/app/store/useChatStore'
 
 const MODEL_ORDER: AIModelSelection[] = [
   'auto',
+  'gpt-5.5',
+  'gpt-5.4',
   'gpt-5.2',
+  'gemini-3.1-pro',
   'gemini-3-pro',
   'gemini-2.5-flash',
+  'grok-4.2',
   'grok-4.1',
+  'kimi-2.6',
   'kimi-k2',
   'deepseek-3',
   'meta-llama',
@@ -21,14 +26,24 @@ function getModelLabel(model: AIModelSelection) {
   switch (model) {
     case 'auto':
       return 'Auto (Smart)'
+    case 'gpt-5.5':
+      return 'GPT-5.5'
+    case 'gpt-5.4':
+      return 'GPT-5.4'
     case 'gpt-5.2':
       return 'GPT-5.2'
+    case 'gemini-3.1-pro':
+      return 'Gemini 3.1 Pro'
     case 'gemini-3-pro':
       return 'Gemini 3 Pro'
     case 'gemini-2.5-flash':
       return 'Gemini 2.5 Flash'
+    case 'grok-4.2':
+      return 'Grok 4.2'
     case 'grok-4.1':
       return 'Grok 4.1'
+    case 'kimi-2.6':
+      return 'Kimi 2.6'
     case 'kimi-k2':
       return 'Kimi K2'
     case 'deepseek-3':
@@ -44,14 +59,19 @@ function getModelIcon(model: AIModelSelection) {
   switch (model) {
     case 'auto':
       return <FiZap className="w-3 h-3" />
+    case 'gpt-5.5':
+    case 'gpt-5.4':
     case 'gpt-5.2':
       return <SiOpenai className="w-3 h-3 text-green-600" />
+    case 'gemini-3.1-pro':
     case 'gemini-3-pro':
       return <SiGoogle className="w-3 h-3 text-blue-600" />
     case 'gemini-2.5-flash':
       return <SiGoogle className="w-3 h-3 text-blue-500" />
+    case 'grok-4.2':
     case 'grok-4.1':
       return <FiCpu className="w-3 h-3 text-rose-500" />
+    case 'kimi-2.6':
     case 'kimi-k2':
       return <FiCpu className="w-3 h-3 text-orange-500" />
     case 'deepseek-3':
@@ -67,14 +87,24 @@ function getModelDescription(model: AIModelSelection): string {
   switch (model) {
     case 'auto':
       return 'Best model for the task'
+    case 'gpt-5.5':
+      return 'Latest OpenAI - Cutting edge'
+    case 'gpt-5.4':
+      return 'OpenAI GPT-5.4 - Advanced'
     case 'gpt-5.2':
-      return 'Latest OpenAI - Advanced reasoning'
-    case 'gemini-3-pro':
+      return 'OpenAI GPT-5.2 - Reliable'
+    case 'gemini-3.1-pro':
       return 'Latest Google AI Pro'
+    case 'gemini-3-pro':
+      return 'Google Gemini 3 Pro'
     case 'gemini-2.5-flash':
       return 'Fast & efficient'
+    case 'grok-4.2':
+      return 'Latest xAI - Cutting edge'
     case 'grok-4.1':
-      return 'Latest xAI - Most intelligent'
+      return 'xAI Grok 4.1 - Intelligent'
+    case 'kimi-2.6':
+      return 'Moonshot Kimi 2.6'
     case 'kimi-k2':
       return 'Moonshot AI - Kimi K2'
     case 'deepseek-3':

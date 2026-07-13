@@ -27,7 +27,11 @@ const SECTION_LABELS: Record<GeneralNavItemKey, string> = {
  * Perplexity-style layout: fixed icon rail + hover/pin overlay sidebar + main KRE panel (never shifts)
  */
 
-export default function GeneralPerplexityShell() {
+interface GeneralPerplexityShellProps {
+  onOpenAuth?: () => void
+}
+
+export default function GeneralPerplexityShell({ onOpenAuth }: GeneralPerplexityShellProps) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [conversationMessages, setConversationMessages] = useState<any[]>([])
   const [activeNavItem, setActiveNavItem] = useState<GeneralNavItemKey | null>(null)
@@ -115,6 +119,7 @@ export default function GeneralPerplexityShell() {
         }}
         onHoverItem={(key) => setHoveredNavItem(key)}
         onNewChat={handleNewChatFromRail}
+        onOpenAuth={onOpenAuth}
       />
 
       {/* Overlay sidebar panel - sits ON TOP of main, never shifts it */}
@@ -144,6 +149,7 @@ export default function GeneralPerplexityShell() {
             conversationId={activeConversationId ?? undefined}
             onConversationChange={handleConversationChange}
             conversationMessages={conversationMessages}
+            onOpenAuth={onOpenAuth}
           />
         )}
         {activeNavItem === 'history' && (

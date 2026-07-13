@@ -191,6 +191,10 @@ Representation:`
    * Strategy: Generate a detailed text description using Vision API, then embed that description
    */
   async embedImage(imageBase64: string, mimeType: string = 'image/png'): Promise<number[]> {
+    if (!imageBase64 || imageBase64.trim().length === 0) {
+      throw new Error('Image data is empty')
+    }
+
     try {
       if (!this.genAI) {
         throw new Error('Google AI not initialized for image embedding')
@@ -207,9 +211,17 @@ Representation:`
 
 Provide a comprehensive, searchable description:`
 
+      let cleanBase64 = imageBase64.trim()
+      if (cleanBase64.startsWith('data:')) {
+        const parts = cleanBase64.split(',')
+        if (parts.length === 2) {
+          cleanBase64 = parts[1]
+        }
+      }
+
       const imagePart = {
         inlineData: {
-          data: imageBase64,
+          data: cleanBase64,
           mimeType,
         },
       }
@@ -220,11 +232,14 @@ Provide a comprehensive, searchable description:`
 
       console.log(`[EmbeddingService] Generated image description (${description.length} chars)`)
 
-      // Embed the description using the same text embedding method
       return this.embedText(description)
     } catch (error: any) {
       console.error('[EmbeddingService] Error embedding image:', error)
-      throw new Error(`Failed to embed image: ${error.message}`)
+      const errorMsg = error.message || String(error)
+      if (errorMsg.toLowerCase().includes('image') || errorMsg.toLowerCase().includes('vision') || errorMsg.toLowerCase().includes('Unsupported') || errorMsg.toLowerCase().includes('not.*found')) {
+        throw new Error(`Image processing error: ${errorMsg}`)
+      }
+      throw new Error(`Failed to embed image: ${errorMsg}`)
     }
   }
 

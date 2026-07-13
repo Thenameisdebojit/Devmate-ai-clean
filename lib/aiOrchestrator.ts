@@ -276,29 +276,42 @@ export function chooseModel(
     const validModels: AIModel[] = [
       'openai:gpt-5.1',
       'openai:gpt-5.2',
+      'openai:gpt-5.4',
+      'openai:gpt-5.5',
       'openai:gpt-5.1-reasoning',
       'openai:gpt-5.2-reasoning',
+      'openai:gpt-5.4-reasoning',
+      'openai:gpt-5.5-reasoning',
       'google:gemini-3-pro',
+      'google:gemini-3.1-pro',
       'google:gemini-2.5-flash',
       'xai:grok-4',
       'xai:grok-4.1',
+      'xai:grok-4.2',
       'xai:grok-4-reasoning',
       'xai:grok-4.1-reasoning',
+      'xai:grok-4.2-reasoning',
       'moonshot:kimi-k2',
+      'moonshot:kimi-2.6',
       'deepseek:deepseek-3',
     ]
     if (validModels.includes(userPreference as AIModel)) return userPreference as AIModel
     // Legacy: map removed UI models to current equivalents
     if (userPreference === 'gpt-5.1' || userPreference === 'chatgpt-5' || userPreference === 'gpt-5') return 'openai:gpt-5.2'
     if (userPreference === 'gpt-5.2') return 'openai:gpt-5.2'
+    if (userPreference === 'gpt-5.4') return 'openai:gpt-5.4'
+    if (userPreference === 'gpt-5.5') return 'openai:gpt-5.5'
     if (userPreference === 'gpt-4o' || userPreference === 'gpt-4o-mini') return 'openai:gpt-5.2'
     if (userPreference === 'gemini-3-pro' || userPreference === 'gemini-3') return 'google:gemini-3-pro'
+    if (userPreference === 'gemini-3.1-pro') return 'google:gemini-3.1-pro'
     if (userPreference === 'gemini-2.5-flash' || userPreference === 'gemini-2.5-flash-exp') return 'google:gemini-2.5-flash'
     if (userPreference === 'gemini-1.5-flash' || userPreference === 'gemini-1.5-pro') return 'google:gemini-2.5-flash'
     if (userPreference === 'kimi-k2' || userPreference === 'kimi') return 'moonshot:kimi-k2'
+    if (userPreference === 'kimi-2.6') return 'moonshot:kimi-2.6'
     if (userPreference === 'deepseek-3' || userPreference === 'deepseek') return 'deepseek:deepseek-3'
     if (userPreference === 'grok-4') return 'xai:grok-4.1'
     if (userPreference === 'grok-4.1') return 'xai:grok-4.1'
+    if (userPreference === 'grok-4.2') return 'xai:grok-4.2'
     return null
   }
 
@@ -307,8 +320,11 @@ export function chooseModel(
     if (useReasoning) {
       if (base === 'openai:gpt-5.1') return 'openai:gpt-5.1-reasoning'
       if (base === 'openai:gpt-5.2') return 'openai:gpt-5.2-reasoning'
+      if (base === 'openai:gpt-5.4') return 'openai:gpt-5.4-reasoning'
+      if (base === 'openai:gpt-5.5') return 'openai:gpt-5.5-reasoning'
       if (base === 'xai:grok-4') return 'xai:grok-4-reasoning'
       if (base === 'xai:grok-4.1') return 'xai:grok-4.1-reasoning'
+      if (base === 'xai:grok-4.2') return 'xai:grok-4.2-reasoning'
     }
     return base
   }
@@ -676,12 +692,12 @@ export async function callAIModel(
       messages.push({ role: 'user', content: prompt })
       
       // PHASE C¾: Use normalized model name with alt fallbacks
-      // Try grok-2-latest first since it might work when grok-beta doesn't (Vercel compatibility)
       const primaryModelName = normalizedModel
-      const altXaiModels = ['grok-2-latest', 'grok-beta', 'grok-2-1212', 'grok-2']
+      const altXaiModels = ['grok-2-latest', 'grok-2', 'grok-beta']
       
-      // If primary is grok-beta, prioritize grok-2-latest first (might work better)
-      const shouldPrioritizeGrok2Latest = primaryModelName === 'grok-beta'
+      
+      // Prioritize grok-2-latest first as it's the most recent and stable
+      const shouldPrioritizeGrok2Latest = true
       
       console.log(`[aiOrchestrator] Calling xAI API with normalized model: ${primaryModelName}`)
       // Re-read and re-validate the API key fresh from environment

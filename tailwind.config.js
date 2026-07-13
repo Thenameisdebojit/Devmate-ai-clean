@@ -9,6 +9,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        'electric-blue': '#00A3FF',
         devmate: {
           bg: {
             dark: '#0B0F19',

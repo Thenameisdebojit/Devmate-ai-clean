@@ -36,8 +36,14 @@ export async function connectDB() {
 
   try {
     cached.conn = await cached.promise
-  } catch (e) {
+  } catch (e: unknown) {
     cached.promise = null
+    const err = e as { code?: string; syscall?: string }
+    if (err.code === 'ENOTFOUND' && err.syscall === 'querySrv') {
+      throw new Error(
+        'Cannot reach MongoDB Atlas (DNS lookup failed). Use a valid MONGODB_URI or local mongodb://localhost:27017/Devmate-ai'
+      )
+    }
     throw e
   }
 

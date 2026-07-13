@@ -18,10 +18,22 @@ export class CaptionGenerator {
    * Generate a descriptive caption for an image
    */
   async generateCaption(imageBase64: string, mimeType: string = 'image/png'): Promise<string> {
+    if (!imageBase64 || imageBase64.trim().length === 0) {
+      throw new Error('Image data is empty')
+    }
+
     try {
       const model = this.genAI.getGenerativeModel({ 
         model: 'gemini-2.0-flash-exp' // or 'gemini-1.5-pro-vision'
       })
+
+      let cleanBase64 = imageBase64.trim()
+      if (cleanBase64.startsWith('data:')) {
+        const parts = cleanBase64.split(',')
+        if (parts.length === 2) {
+          cleanBase64 = parts[1]
+        }
+      }
 
       const prompt = `Describe this image in detail. Focus on:
 - What objects, people, or scenes are visible
@@ -34,7 +46,7 @@ Provide a comprehensive description that would help someone understand what this
 
       const imagePart = {
         inlineData: {
-          data: imageBase64,
+          data: cleanBase64,
           mimeType,
         },
       }
@@ -46,7 +58,11 @@ Provide a comprehensive description that would help someone understand what this
       return caption.trim()
     } catch (error: any) {
       console.error('[CaptionGenerator] Error generating caption:', error)
-      throw new Error(`Failed to generate caption: ${error.message}`)
+      const msg = error.message || String(error)
+      if (msg.toLowerCase().includes('image') || msg.toLowerCase().includes('vision') || msg.toLowerCase().includes('Unsupported') || msg.toLowerCase().includes('not.*found') || msg.toLowerCase().includes('cannot read')) {
+        throw new Error(`Image captioning failed: ${msg}`)
+      }
+      throw new Error(`Failed to generate caption: ${msg}`)
     }
   }
 

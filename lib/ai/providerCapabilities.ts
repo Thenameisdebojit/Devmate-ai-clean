@@ -24,7 +24,7 @@ export const ProviderCapabilities: Record<ProviderName, ProviderCapability> = {
     systemPrompt: true,
   },
   gemini: {
-    streaming: true,
+    streaming: false,
     systemPrompt: false, // Gemini uses systemInstruction in request, not system role
   },
   xai: {

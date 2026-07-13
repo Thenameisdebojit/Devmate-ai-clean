@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type AIModelSelection = 'auto' | 'gpt-5.2' | 'gemini-3-pro' | 'gemini-2.5-flash' | 'grok-4.1' | 'kimi-k2' | 'deepseek-3' | 'meta-llama'
+export type AIModelSelection = 'auto' | 'gpt-5.2' | 'gpt-5.4' | 'gpt-5.5' | 'gemini-3-pro' | 'gemini-3.1-pro' | 'gemini-2.5-flash' | 'grok-4.1' | 'grok-4.2' | 'kimi-k2' | 'kimi-2.6' | 'deepseek-3' | 'meta-llama'
 
 export interface Message {
   id: string
@@ -29,7 +29,7 @@ function loadThinkingByModel(): Partial<Record<AIModelSelection, boolean>> {
     const raw = localStorage.getItem(THINKING_BY_MODEL_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw) as Record<string, boolean>
-    const valid: AIModelSelection[] = ['auto', 'gpt-5.2', 'gemini-3-pro', 'gemini-2.5-flash', 'grok-4.1', 'kimi-k2', 'deepseek-3', 'meta-llama']
+    const valid: AIModelSelection[] = ['auto', 'gpt-5.2', 'gpt-5.4', 'gpt-5.5', 'gemini-3-pro', 'gemini-3.1-pro', 'gemini-2.5-flash', 'grok-4.1', 'grok-4.2', 'kimi-k2', 'kimi-2.6', 'deepseek-3', 'meta-llama']
     const out: Partial<Record<AIModelSelection, boolean>> = {}
     valid.forEach((m) => { if (typeof parsed[m] === 'boolean') out[m] = parsed[m] })
     return out
@@ -67,7 +67,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     const raw = localStorage.getItem('devmate-model') as AIModelSelection | null
     if (raw === 'gpt-5.1') return 'gpt-5.2'
     if (raw === 'grok-4') return 'grok-4.1'
-    const valid: AIModelSelection[] = ['auto', 'gpt-5.2', 'gemini-3-pro', 'gemini-2.5-flash', 'grok-4.1', 'kimi-k2', 'deepseek-3', 'meta-llama']
+    const valid: AIModelSelection[] = ['auto', 'gpt-5.2', 'gpt-5.4', 'gpt-5.5', 'gemini-3-pro', 'gemini-3.1-pro', 'gemini-2.5-flash', 'grok-4.1', 'grok-4.2', 'kimi-k2', 'kimi-2.6', 'deepseek-3', 'meta-llama']
     return valid.includes(raw as any) ? (raw as AIModelSelection) : 'auto'
   })(),
   thinkingByModel: loadThinkingByModel(),

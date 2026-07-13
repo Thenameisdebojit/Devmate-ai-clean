@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { signIn as nextAuthSignIn, signOut as nextAuthSignOut, useSession } from 'next-auth/react'
 
 export interface User {
   id: string
@@ -30,19 +31,24 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   login: async (email, password) => {
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+      // Use NextAuth's signIn for credentials
+      const result = await nextAuthSignIn('credentials', {
+        email,
+        password,
+        redirect: false,
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        return { success: false, error: data.error || 'Login failed' }
+      if (result?.error) {
+        return { success: false, error: result.error }
       }
 
-      set({ user: data.user, isAuthenticated: true })
+      // Fetch user data
+      const response = await fetch('/api/auth/me')
+      if (response.ok) {
+        const data = await response.json()
+        set({ user: data.user, isAuthenticated: true })
+      }
+
       return { success: true }
     } catch (error: any) {
       return { success: false, error: error.message || 'Login failed' }
@@ -63,6 +69,17 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         return { success: false, error: data.error || 'Signup failed' }
       }
 
+      // Automatically sign in after signup
+      const signInResult = await nextAuthSignIn('credentials', {
+        email,
+        password,
+        redirect: false,
+      })
+
+      if (signInResult?.error) {
+        return { success: false, error: signInResult.error }
+      }
+
       set({ user: data.user, isAuthenticated: true })
       return { success: true }
     } catch (error: any) {
@@ -72,7 +89,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   logout: async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' })
+      await nextAuthSignOut({ redirect: false })
       set({ user: null, isAuthenticated: false })
     } catch (error) {
       console.error('Logout error:', error)
@@ -83,31 +100,14 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       set({ isLoading: true })
       
-      // Use AbortController for proper timeout handling
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 3000) // 3 second timeout
+      const response = await fetch('/api/auth/me', {
+        cache: 'no-store',
+      })
       
-      try {
-        const response = await fetch('/api/auth/me', {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        
-        clearTimeout(timeoutId)
-        
-        if (response.ok) {
-          const data = await response.json()
-          set({ user: data.user, isAuthenticated: true, isLoading: false })
-        } else {
-          set({ user: null, isAuthenticated: false, isLoading: false })
-        }
-      } catch (fetchError: any) {
-        clearTimeout(timeoutId)
-        if (fetchError.name === 'AbortError') {
-          console.warn('Auth check timed out, proceeding as unauthenticated')
-        } else {
-          console.error('Auth check fetch error:', fetchError)
-        }
+      if (response.ok) {
+        const data = await response.json()
+        set({ user: data.user, isAuthenticated: true, isLoading: false })
+      } else {
         set({ user: null, isAuthenticated: false, isLoading: false })
       }
     } catch (error) {

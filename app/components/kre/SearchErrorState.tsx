@@ -9,6 +9,7 @@ interface SearchErrorStateProps {
   message: string
   onRetry?: () => void
   onDismiss?: () => void
+  onOpenAuth?: () => void
 }
 
 function getTitle(message: string): string {
@@ -33,7 +34,7 @@ function showConfigHint(message: string): boolean {
   return !!(message.includes('No AI models') || message.includes('OPENAI_API_KEY') || message.includes('GEMINI_API_KEY') || message.includes('ANTHROPIC_API_KEY'))
 }
 
-export default function SearchErrorState({ message, onRetry, onDismiss }: SearchErrorStateProps) {
+export default function SearchErrorState({ message, onRetry, onDismiss, onOpenAuth }: SearchErrorStateProps) {
   const title = getTitle(message)
   const body = getBody(message)
 
@@ -70,6 +71,15 @@ export default function SearchErrorState({ message, onRetry, onDismiss }: Search
               </p>
             )}
             <div className="flex flex-wrap gap-2">
+              {message.includes('Not authenticated') && onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="px-3 py-1.5 text-sm font-medium text-white bg-[#21808d] hover:bg-[#1a6b77] rounded-lg transition-colors"
+                >
+                  Sign In
+                </button>
+              )}
               {onRetry && (
                 <button
                   type="button"

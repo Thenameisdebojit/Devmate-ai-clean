@@ -72,9 +72,10 @@ export interface GeneralNavRailProps {
   onHoverChange?: (hovering: boolean) => void
   onHoverItem?: (key: GeneralNavItemKey | null) => void
   onNewChat?: () => void
+  onOpenAuth?: () => void
 }
 
-export default function GeneralNavRail({ activeItem, onActiveChange, onHoverChange, onHoverItem, onNewChat }: GeneralNavRailProps) {
+export default function GeneralNavRail({ activeItem, onActiveChange, onHoverChange, onHoverItem, onNewChat, onOpenAuth }: GeneralNavRailProps) {
   const router = useRouter()
   const pathname = usePathname()
   const { user } = useAuthStore()
@@ -249,7 +250,7 @@ export default function GeneralNavRail({ activeItem, onActiveChange, onHoverChan
             <span className="text-[10px] font-medium truncate w-full text-center leading-tight">Notifications</span>
           </button>
           {/* Profile Icon - Always visible at bottom - NO hover trigger */}
-          {user && (
+          {user ? (
           <div className="relative" ref={profileMenuRef} data-profile-menu>
             <button
               onClick={() => setShowProfileMenu(!showProfileMenu)}
@@ -403,7 +404,18 @@ export default function GeneralNavRail({ activeItem, onActiveChange, onHoverChan
               </AnimatePresence>
             )}
           </div>
-        )}
+          ) : (
+            <button
+              onClick={onOpenAuth}
+              className="flex flex-col items-center gap-0.5 py-0.5 px-0.5 rounded-lg transition-colors text-[#21808d] dark:text-[#21808d] hover:bg-[#21808d]/10 dark:hover:bg-[#21808d]/20 min-w-0"
+              title="Sign In"
+            >
+              <span className="flex items-center justify-center w-10 h-10 rounded-full flex-shrink-0">
+                <FiUser className="w-5 h-5" />
+              </span>
+              <span className="text-[10px] font-semibold truncate w-full text-center leading-tight">Sign In</span>
+            </button>
+          )}
         </div>
 
         {/* More popover with hidden sections + Customize link */}

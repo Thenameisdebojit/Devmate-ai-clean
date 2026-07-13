@@ -26,6 +26,7 @@ import KRESearchPanel from '@/app/components/kre/KRESearchPanel'
 import GeneralPerplexityShell from '@/app/components/kre/GeneralPerplexityShell'
 import { useChatStore } from '@/app/store/useChatStore'
 import { useAuthStore } from '@/app/store/useAuthStore'
+import { useAuthSync } from '@/app/hooks/useAuthSync'
 import { FiClock, FiUsers, FiMoreHorizontal } from 'react-icons/fi'
 import ShareButton from '@/app/components/ShareButton'
 import toast from 'react-hot-toast'
@@ -45,6 +46,7 @@ const domainMap: Record<string, string> = {
   'data-science': 'data-science',}
 
 export default function DomainPage() {
+  useAuthSync()
   const params = useParams()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -599,7 +601,7 @@ export default function DomainPage() {
     return (
       <>
         <div className="h-screen w-screen overflow-hidden">
-          <GeneralPerplexityShell />
+          <GeneralPerplexityShell onOpenAuth={() => setShowAuthModal(true)} />
         </div>
         {/* Modals */}
         <Suspense fallback={<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#21808d]"></div></div>}>

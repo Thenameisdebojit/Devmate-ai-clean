@@ -8,9 +8,10 @@ import { motion, AnimatePresence } from 'framer-motion'
 interface AuthModalProps {
   isOpen: boolean
   onClose: () => void
+  onSuccess?: () => void
 }
 
-export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
+export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   const [isLogin, setIsLogin] = useState(true)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -34,6 +35,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       if (result.success) {
         toast.success(isLogin ? 'Logged in successfully!' : 'Account created successfully!')
         onClose()
+        if (onSuccess) {
+          onSuccess()
+        }
         setName('')
         setEmail('')
         setPassword('')
@@ -152,8 +156,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 try {
                   const { signIn } = await import('next-auth/react')
                   // Use redirect: true for proper OAuth flow
-                  await signIn('google', { 
-                    callbackUrl: window.location.origin,
+                  await signIn('google', {
+                    callbackUrl: window.location.origin + '/domain/general',
                     redirect: true
                   })
                 } catch (error: any) {

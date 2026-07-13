@@ -315,37 +315,26 @@ export default function GeneralConnectorsMenu({ onFilesProcessed, onIndexed, isI
       }
 
       if (imageFiles.length > 0) {
-        toast.loading(`Uploading ${imageFiles.length} image(s) for search...`, { id: 'file-upload' })
+        // Handle images inline as base64 data URLs (no Docker/Redis/MinIO required)
+        // This matches how InputSection.tsx handles General domain images
+        toast.loading(`Processing ${imageFiles.length} image(s)...`, { id: 'file-upload' })
+        const processedImages: ProcessedFile[] = []
         for (const file of imageFiles) {
-          const formData = new FormData()
-          formData.append('file', file)
-          formData.append('doc_type', 'image')
-          const uploadRes = await fetch('/api/kre/upload/file', { method: 'POST', body: formData })
-          const uploadData = await uploadRes.json()
-          if (uploadRes.status === 503) {
-            toast.error('Image upload not configured (UPLOAD_SERVICE_URL)', { id: 'file-upload' })
-            break
-          }
-          if (!uploadRes.ok) {
-            toast.error((uploadData as { error?: string }).error || 'Image upload failed', { id: 'file-upload' })
-            continue
-          }
-          const docId = (uploadData as { doc_id?: string }).doc_id
-          if (!docId) continue
-          toast.loading(`Indexing ${file.name}...`, { id: 'file-upload' })
-          const result = await pollKreDocStatus(docId)
-          if (result.status === 'completed') {
-            toast.success(`"${file.name}" indexed for search`, { id: 'file-upload' })
-            if (onIndexed) {
-              onIndexed({ name: file.name, type: 'image', docId })
-            }
-          } else if (result.status === 'failed') {
-            toast.error(result.error || `Indexing failed for ${file.name}`, { id: 'file-upload' })
-          } else if (result.status === 'timeout') {
-            toast.success(`"${file.name}" uploaded — indexing may still complete in background`, { id: 'file-upload' })
-          } else {
-            toast.success(`"${file.name}" uploaded — indexing in background`, { id: 'file-upload' })
-          }
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = (event) => resolve(event.target?.result as string)
+            reader.onerror = reject
+            reader.readAsDataURL(file)
+          })
+          processedImages.push({
+            name: file.name,
+            type: file.type || 'image/png',
+            content: base64,
+          })
+        }
+        if (onFilesProcessed && processedImages.length > 0) {
+          onFilesProcessed(processedImages)
+          toast.success(`${processedImages.length} image(s) ready for query`, { id: 'file-upload' })
         }
       }
 
